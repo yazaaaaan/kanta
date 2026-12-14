@@ -10,7 +10,17 @@ import { applyTheme, setStatusBar } from './lib/theme'
 
 applyTheme()
 
-registerSW({ immediate: true })
+// New versions install by themselves. Look for one at start, whenever the app comes back to the
+// front, and every hour, so a deploy reaches phones without anyone reinstalling.
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, reg) {
+    if (!reg) return
+    const check = () => navigator.onLine && void reg.update().catch(() => undefined)
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check())
+    setInterval(check, 60 * 60 * 1000)
+  },
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
