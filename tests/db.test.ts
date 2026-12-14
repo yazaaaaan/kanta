@@ -9,6 +9,8 @@ const ADMIN = '00000000-0000-0000-0000-00000000000b'
 const STAFF = '00000000-0000-0000-0000-00000000000c'
 const OUTSIDER = '00000000-0000-0000-0000-00000000000d'
 const COOWNER = '00000000-0000-0000-0000-00000000000e'
+/** Owner of a second, unrelated business (signs up after 0007). */
+const RIVAL = '00000000-0000-0000-0000-00000000000f'
 
 let db: PGlite
 
@@ -35,7 +37,7 @@ beforeAll(async () => {
     create role anon;
     create role service_role;
     create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, email text);
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to authenticated;
@@ -48,7 +50,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/0005_push.sql', 'utf8'))
   await db.exec(readFileSync('supabase/migrations/0006_invites.sql', 'utf8'))
   await db.exec(`
-    insert into auth.users values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}'), ('${COOWNER}');
+    insert into auth.users values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}'), ('${COOWNER}'), ('${RIVAL}');
   `)
   // First sign-in claims ownership; a second claim does not.
   expect((await as<{ claim_ownership: string }>(OWNER, `select claim_ownership('Yazan')`))[0]!.claim_ownership).toBe('owner')
@@ -72,6 +74,48 @@ beforeAll(async () => {
   )
   await as(ADMIN, `insert into load_line_prices (load_line_id, rate_per_kg) values ('40000000-0000-0000-0000-000000000001', 32)`)
   await as(OWNER, `insert into payments (party_id, date, direction, amount) values ('20000000-0000-0000-0000-000000000001', '2026-12-02', 'paid', 50000)`)
+
+  // Many businesses: the books above move into one business, then a second owner signs up.
+  await db.exec(readFileSync('supabase/migrations/0007_businesses.sql', 'utf8'))
+  await as(RIVAL, `select create_business('Gupta Metals', 'Scrap dealer', null, null, 'Pune', 'MH', null, null, 'Ravi Gupta', null)`)
+  await as(RIVAL, `insert into materials (id, name) values ('10000000-0000-0000-0000-000000000099', 'Copper')`)
+  await as(RIVAL, `insert into parties (id, kind, name) values ('20000000-0000-0000-0000-000000000099', 'vendor', 'Rival vendor')`)
+})
+
+describe('many businesses', () => {
+  it('moved the existing books into one business', async () => {
+    const [b] = await as<{ name: string }>(OWNER, 'select name from businesses')
+    expect(b!.name).toBe('My business')
+    expect(await as(STAFF, 'select id from loads')).toHaveLength(1)
+  })
+
+  it('never shows one business the other business\'s data', async () => {
+    expect(await as(RIVAL, 'select id from loads')).toHaveLength(0)
+    expect(await as(RIVAL, 'select name from materials')).toEqual([{ name: 'Copper' }])
+    expect(await as(OWNER, 'select name from materials')).toEqual([{ name: 'Iron' }])
+    expect(await as(RIVAL, 'select id from payments')).toHaveLength(0)
+    expect((await as(RIVAL, 'select id from profiles')).map((r) => r.id)).toEqual([RIVAL])
+    expect(await as<{ name: string }>(RIVAL, 'select name from businesses')).toEqual([{ name: 'Gupta Metals' }])
+  })
+
+  it('cannot write into or change another business', async () => {
+    expect(await as(RIVAL, `update materials set name = 'X' where name = 'Iron' returning id`)).toHaveLength(0)
+    await expect(
+      as(RIVAL, `insert into loads (business_id, date, party_id, gross_kg, tare_kg, kind) select business_id, '2026-12-03', id, 10, 1, 'sorted' from parties limit 1`),
+    ).resolves.toBeDefined() // own vendor, own business: fine
+    const ownerBiz = (await as<{ id: string }>(OWNER, 'select id from businesses'))[0]!.id
+    await expect(as(RIVAL, `insert into materials (business_id, name) values ('${ownerBiz}', 'Planted')`)).rejects.toThrow(/row-level security/)
+  })
+
+  it('lets only owners edit business details, and only their own', async () => {
+    expect(await as(STAFF, `update businesses set city = 'X' returning id`)).toHaveLength(0)
+    expect(await as(OWNER, `update businesses set city = 'Mumbai' returning id`)).toHaveLength(1)
+    expect(await as<{ city: string }>(RIVAL, 'select city from businesses')).toEqual([{ city: 'Pune' }])
+  })
+
+  it('stops a login that already has a business from creating another', async () => {
+    await expect(as(OWNER, `select create_business('Second', null, null, null, null, null, null, null, 'Yazan', null)`)).rejects.toThrow(/already belongs/)
+  })
 })
 
 describe('roles', () => {

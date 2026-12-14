@@ -1,4 +1,4 @@
-import { Bell, Boxes, ChevronRight, Contact, Download, RefreshCw, Settings as Cog, Tag, Users } from 'lucide-react'
+import { Bell, Boxes, ChevronRight, Contact, Download, RefreshCw, Settings as Cog, Tag, TrendingUp, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button, ButtonLink, Card, Chip, Empty, Field, Input, List, NumInput, Page, Row, Section, Segmented, StickyActions, cx } from '@/components/ui'
@@ -12,7 +12,7 @@ import { useSession } from '@/lib/session'
 import { cloudEnabled, supabase } from '@/lib/supabase'
 import { resetPull, syncNow, useSyncStatus } from '@/lib/sync'
 import { addCommonMaterials } from './Stock'
-import { AppearanceSection, InstallGuide, NotificationsSection, PasswordSection } from './SettingsParts'
+import { AppearanceSection, BusinessSection, InstallGuide, NotificationsSection, PasswordSection, YourDetailsSection } from './SettingsParts'
 import { PendingInvites } from './Invites'
 
 const live = <T extends { deleted_at: string | null }>(xs: T[]) => xs.filter((x) => !x.deleted_at)
@@ -22,6 +22,7 @@ export function More() {
   const { t } = useT()
   const { me, canSeeMoney, isManager, canManageTeam } = useSession()
   const items: { to: string; icon: typeof Tag; label: Key; show: boolean }[] = [
+    { to: '/growth', icon: TrendingUp, label: 'growth', show: true },
     { to: '/activity', icon: Bell, label: 'activity', show: true },
     { to: '/parties', icon: Contact, label: 'parties', show: true },
     { to: '/rates', icon: Tag, label: 'rates', show: canSeeMoney },
@@ -490,6 +491,9 @@ export function Settings() {
       </Section>
 
       <AppearanceSection />
+
+      {cloudEnabled && <YourDetailsSection />}
+      <BusinessSection />
 
       {!cloudEnabled && (
         <Section title={t('yourName')}>

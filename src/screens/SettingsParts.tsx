@@ -7,6 +7,9 @@ import { isInstalled, platform, promptInstall, useCanInstall, type Platform } fr
 import { currentSubscription, disablePush, enablePush, myDevices, pushSupported, type Device } from '@/lib/push'
 import { supabase } from '@/lib/supabase'
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme'
+import type { BusinessDetails } from '@/lib/model'
+import { useSession } from '@/lib/session'
+import { BusinessFields } from './Auth'
 
 /* ── Install the app ────────────────────────────────────────────────────── */
 const STEPS: Record<Platform, { title: Key; steps: Key[] }> = {
@@ -270,6 +273,78 @@ export function AppearanceSection() {
         ]}
       />
       <p className="mt-2 px-1 text-sm text-steel">{t('appearanceHint')}</p>
+    </Section>
+  )
+}
+
+/* ── Business details (owners edit; everyone else reads) ───────────────── */
+export function BusinessSection() {
+  const { t } = useT()
+  const { business, saveBusiness, canManageTeam } = useSession()
+  const [draft, setDraft] = useState<BusinessDetails | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const value: BusinessDetails = draft ?? {
+    name: business?.name ?? '',
+    kind: business?.kind ?? null,
+    phone: business?.phone ?? null,
+    address: business?.address ?? null,
+    city: business?.city ?? null,
+    state: business?.state ?? null,
+    pincode: business?.pincode ?? null,
+    gstin: business?.gstin ?? null,
+  }
+  return (
+    <Section title={t('businessDetails')}>
+      <Card className="p-4">
+        {!canManageTeam && <p className="mb-4 text-sm text-steel">{t('businessReadOnly')}</p>}
+        <BusinessFields value={value} onChange={(v) => (setDraft(v), setMsg(null))} readOnly={!canManageTeam} />
+        {canManageTeam && (
+          <Button
+            className="mt-4"
+            disabled={!draft || !value.name.trim()}
+            onClick={async () => {
+              const err = await saveBusiness(value)
+              setMsg(err ? { ok: false, text: err } : { ok: true, text: t('saved') })
+              if (!err) setDraft(null)
+            }}
+          >
+            {t('save')}
+          </Button>
+        )}
+        {msg && <p className={cx('enter mt-2 text-sm', msg.ok ? 'text-in' : 'text-loss')}>{msg.text}</p>}
+      </Card>
+    </Section>
+  )
+}
+
+/* ── Your own name and phone ────────────────────────────────────────────── */
+export function YourDetailsSection() {
+  const { t } = useT()
+  const { me, saveMyDetails } = useSession()
+  const [name, setName] = useState(me?.name ?? '')
+  const [phone, setPhone] = useState(me?.phone ?? '')
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const changed = name !== (me?.name ?? '') || phone !== (me?.phone ?? '')
+  return (
+    <Section title={t('yourDetails')}>
+      <Card className="space-y-4 p-4">
+        <Field label={t('yourName')}>
+          {(fid) => <Input id={fid} autoComplete="name" value={name} onChange={(e) => (setName(e.target.value), setMsg(null))} />}
+        </Field>
+        <Field label={`${t('yourPhone')} (${t('optional')})`}>
+          {(fid) => <Input id={fid} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => (setPhone(e.target.value), setMsg(null))} />}
+        </Field>
+        <Button
+          disabled={!changed || !name.trim()}
+          onClick={async () => {
+            const err = await saveMyDetails(name, phone)
+            setMsg(err ? { ok: false, text: err } : { ok: true, text: t('saved') })
+          }}
+        >
+          {t('save')}
+        </Button>
+        {msg && <p className={cx('enter text-sm', msg.ok ? 'text-in' : 'text-loss')}>{msg.text}</p>}
+      </Card>
     </Section>
   )
 }

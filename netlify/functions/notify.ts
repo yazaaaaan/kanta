@@ -28,7 +28,7 @@ export default async (req: Request) => {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
   const { data: caller } = token ? await admin.auth.getUser(token) : { data: { user: null } }
   if (!caller.user) return json(401, { error: 'Not signed in' })
-  const { data: me } = await admin.from('profiles').select('display_name, active').eq('id', caller.user.id).maybeSingle()
+  const { data: me } = await admin.from('profiles').select('display_name, active, business_id').eq('id', caller.user.id).maybeSingle()
   if (!me?.active) return json(403, { error: 'Not a member' })
 
   let items: { table: Table; id: string }[]
@@ -55,7 +55,7 @@ export default async (req: Request) => {
   const messages: { money: boolean; title: string; body: string; url: string; tag: string }[] = []
   for (const { table, id } of items) {
     const { data: row } = await admin.from(table).select('*').eq('id', id).maybeSingle()
-    if (!row || row.deleted_at || row.created_by !== caller.user.id) continue
+    if (!row || row.deleted_at || row.created_by !== caller.user.id || row.business_id !== me.business_id) continue
     const money = MONEY.includes(table)
 
     if (table === 'loads') {
@@ -103,9 +103,16 @@ export default async (req: Request) => {
   if (!messages.length) return json(200, { sent: 0 })
 
   // Everyone else who is active and has a device turned on.
-  const { data: team } = await admin.from('profiles').select('id, role').eq('active', true).is('deleted_at', null)
+  const { data: team } = await admin.from('profiles').select('id, role').eq('business_id', me.business_id).eq('active', true).is('deleted_at', null)
   const roleOf = new Map((team ?? []).map((p) => [p.id as string, p.role as string]))
-  const { data: subs } = await admin.from('push_subscriptions').select('endpoint, user_id, p256dh, auth').neq('user_id', caller.user.id)
+  const { data: subs } = await admin
+    .from('push_subscriptions')
+    .select('endpoint, user_id, p256dh, auth')
+    .in(
+      'user_id',
+      (team ?? []).map((p) => p.id as string),
+    )
+    .neq('user_id', caller.user.id)
 
   let sent = 0
   await Promise.all(

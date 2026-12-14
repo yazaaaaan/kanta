@@ -85,7 +85,7 @@ export function Stock() {
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-well">
                   <div
-                    className={`fill-in h-full rounded-full ${s.low ? 'bg-loss' : 'bg-brand'}`}
+                    className={`grow-x h-full rounded-full ${s.low ? 'bg-loss' : 'bg-brand'}`}
                     style={{ width: `${Math.max(0, (s.stockKg / max) * 100)}%` }}
                   />
                 </div>

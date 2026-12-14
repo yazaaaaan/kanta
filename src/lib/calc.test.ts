@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ledger, lineCosts, netKg, partyBalances, rateOn, type Data } from './calc'
+import { growth, ledger, lineCosts, netKg, partyBalances, rateOn, type Data } from './calc'
 
 const base = { created_at: '', updated_at: '', deleted_at: null }
 const mat = (id: string, low = 0) => ({ ...base, id, name: id, name_hi: null, low_stock_kg: low, sort_order: 0, active: true })
@@ -182,5 +182,29 @@ describe('rateOn', () => {
     expect(rateOn(rates, 'iron', '2026-12-04', 'sell_rate')).toBe(35)
     expect(rateOn(rates, 'iron', '2026-12-09', 'sell_rate')).toBe(37)
     expect(rateOn(rates, 'iron', '2026-11-01', 'sell_rate')).toBe(35)
+  })
+})
+
+describe('growth by month', () => {
+  it('adds purchases, sales, profit and month-end stock', () => {
+    const d = empty()
+    d.loads.push(load('L1', 'sorted', 3000, 1000, '2026-10-05'), load('L2', 'sorted', 2000, 1000, '2026-12-02'))
+    d.load_lines.push(line('a', 'L1', 'iron', 2000), line('b', 'L2', 'iron', 1000))
+    d.load_line_prices.push({ ...base, id: 'a', load_line_id: 'a', rate_per_kg: 30 }, { ...base, id: 'b', load_line_id: 'b', rate_per_kg: 30 })
+    d.sales.push(sale('S1', '2026-11-10'))
+    d.sale_lines.push(sline('s', 'S1', 'iron', 500))
+    d.sale_line_prices.push({ ...base, id: 's', sale_line_id: 's', rate_per_kg: 40 })
+    const g = growth(d, '2026-12-14', 3)
+    expect(g.map((r) => r.month)).toEqual(['2026-10', '2026-11', '2026-12'])
+    expect(g.map((r) => r.purchases)).toEqual([60000, 0, 30000])
+    expect(g[1]).toMatchObject({ sales: 20000, profit: 5000, outKg: 500 })
+    expect(g.map((r) => r.stockKg)).toEqual([2000, 1500, 2500])
+  })
+
+  it('carries stock from before the window as the opening figure', () => {
+    const d = empty()
+    d.loads.push(load('L1', 'sorted', 1500, 500, '2025-01-01'))
+    d.load_lines.push(line('a', 'L1', 'iron', 1000))
+    expect(growth(d, '2026-12-14', 2).map((r) => r.stockKg)).toEqual([1000, 1000])
   })
 })

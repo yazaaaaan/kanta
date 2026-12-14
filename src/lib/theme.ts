@@ -39,11 +39,8 @@ if (typeof window !== 'undefined') {
 }
 
 export function useThemeChoice() {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l)
-      return () => listeners.delete(l)
-    },
-    getThemeChoice,
-  )
+  return useSyncExternalStore((l) => {
+    listeners.add(l)
+    return () => listeners.delete(l)
+  }, getThemeChoice)
 }

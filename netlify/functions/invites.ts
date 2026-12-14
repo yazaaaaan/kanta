@@ -44,10 +44,13 @@ export default async (req: Request) => {
     if (!inv || inv.revoked_at) return json(404, { error: 'This invite link is not valid.' })
     if (inv.used_at) return json(410, { error: 'This invite link has already been used.' })
     if (Date.parse(inv.expires_at) < Date.now()) return json(410, { error: 'This invite link has expired. Ask for a new one.' })
-    const { data: inviter } = await admin.from('profiles').select('display_name, role, active').eq('id', inv.created_by).maybeSingle()
-    if (!inviter?.active || inviter.role !== 'owner') return json(410, { error: 'This invite link is no longer valid.' })
+    const { data: inviter } = await admin.from('profiles').select('display_name, role, active, business_id').eq('id', inv.created_by).maybeSingle()
+    if (!inviter?.active || inviter.role !== 'owner' || inviter.business_id !== inv.business_id)
+      return json(410, { error: 'This invite link is no longer valid.' })
+    const { data: biz } = await admin.from('businesses').select('name').eq('id', inv.business_id).maybeSingle()
 
-    if (body.action === 'peek') return json(200, { role: inv.role, display_name: inv.display_name, invited_by: inviter.display_name })
+    if (body.action === 'peek')
+      return json(200, { role: inv.role, display_name: inv.display_name, invited_by: inviter.display_name, business: biz?.name ?? null })
 
     const name = String(body.display_name ?? '').trim()
     if (!name) return json(400, { error: 'Name is required' })
@@ -84,7 +87,9 @@ export default async (req: Request) => {
         error: taken ? 'That email already has a Kanta login. Sign in instead.' : (error?.message ?? 'Could not create the login'),
       })
     }
-    const { error: pErr } = await admin.from('profiles').insert({ id: created.user.id, display_name: name, username, role: inv.role, active: true })
+    const { error: pErr } = await admin
+      .from('profiles')
+      .insert({ id: created.user.id, display_name: name, username, role: inv.role, active: true, business_id: inv.business_id })
     if (pErr) {
       await admin.auth.admin.deleteUser(created.user.id)
       await release()
@@ -98,7 +103,7 @@ export default async (req: Request) => {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
   const { data: caller } = token ? await admin.auth.getUser(token) : { data: { user: null } }
   if (!caller.user) return json(401, { error: 'Not signed in' })
-  const { data: me } = await admin.from('profiles').select('role, active').eq('id', caller.user.id).maybeSingle()
+  const { data: me } = await admin.from('profiles').select('role, active, business_id').eq('id', caller.user.id).maybeSingle()
   if (!me?.active || me.role !== 'owner') return json(403, { error: 'Only an owner can invite people' })
 
   if (body.action === 'create') {
@@ -107,7 +112,7 @@ export default async (req: Request) => {
     const name = String(body.display_name ?? '').trim() || null
     const { data, error } = await admin
       .from('invites')
-      .insert({ token_hash: hash(raw), role: body.role, display_name: name, created_by: caller.user.id })
+      .insert({ token_hash: hash(raw), role: body.role, display_name: name, created_by: caller.user.id, business_id: me.business_id })
       .select('id, role, display_name, created_at, expires_at')
       .single()
     if (error) return json(400, { error: error.message })
@@ -118,6 +123,7 @@ export default async (req: Request) => {
     const { data } = await admin
       .from('invites')
       .select('id, role, display_name, created_at, expires_at, used_at, revoked_at, created_by')
+      .eq('business_id', me.business_id)
       .is('used_at', null)
       .is('revoked_at', null)
       .gt('expires_at', new Date().toISOString())
@@ -126,7 +132,7 @@ export default async (req: Request) => {
   }
 
   if (body.action === 'revoke') {
-    await admin.from('invites').update({ revoked_at: new Date().toISOString() }).eq('id', body.id).is('used_at', null)
+    await admin.from('invites').update({ revoked_at: new Date().toISOString() }).eq('id', body.id).eq('business_id', me.business_id).is('used_at', null)
     return json(200, { ok: true })
   }
 

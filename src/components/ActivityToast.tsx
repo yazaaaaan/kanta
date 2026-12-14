@@ -39,7 +39,10 @@ export function ActivityToast() {
   const { item, more } = shown
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <div role="status" className="toast pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-panel py-3 pl-4 pr-2 text-on-panel shadow-lg">
+      <div
+        role="status"
+        className="toast pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-panel py-3 pl-4 pr-2 text-on-panel shadow-lg"
+      >
         <button
           type="button"
           className="flex min-w-0 flex-1 items-center gap-3 text-left"

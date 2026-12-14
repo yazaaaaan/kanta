@@ -343,3 +343,69 @@ function groupBy<T, K>(xs: T[], key: (x: T) => K): Map<K, T[]> {
   }
   return m
 }
+
+// ── Growth, month by month ───────────────────────────────────────────────
+export interface MonthGrowth {
+  /** YYYY-MM */
+  month: string
+  /** What the inward loads of the month cost (priced loads only). */
+  purchases: number
+  /** What the sales of the month were billed for (priced lines only). */
+  sales: number
+  /** Profit on the sales of the month (lines with both a rate and a cost). */
+  profit: number
+  /** Tonnes in the godown at the end of the month (sorted stock only). */
+  stockKg: number
+  inKg: number
+  outKg: number
+}
+
+/** The last `count` months, oldest first, ending with the month of `today`. */
+export function growth(d: Data, today: string, count = 6, l: Ledger = ledger(d)): MonthGrowth[] {
+  const end = today.slice(0, 7)
+  const months: string[] = []
+  const [y, m] = end.split('-').map(Number) as [number, number]
+  for (let i = count - 1; i >= 0; i--) {
+    const dt = new Date(Date.UTC(y, m - 1 - i, 1))
+    months.push(dt.toISOString().slice(0, 7))
+  }
+  const rows = new Map(months.map((k) => [k, { month: k, purchases: 0, sales: 0, profit: 0, stockKg: 0, inKg: 0, outKg: 0 }]))
+  const first = months[0]!
+
+  for (const load of live(d.loads)) {
+    const r = rows.get(load.date.slice(0, 7))
+    if (r) r.purchases += loadVendorValue(load, d) ?? 0
+  }
+  for (const s of l.saleLines.values()) {
+    const r = rows.get(s.date.slice(0, 7))
+    if (!r) continue
+    r.sales += s.value ?? 0
+    r.profit += s.profit ?? 0
+  }
+
+  // Stock: everything before the first month is the opening figure; then add each month's movement.
+  const salesById = new Map(live(d.sales).map((s) => [s.id, s]))
+  const moves: { month: string; kg: number; dir: 'in' | 'out' | 'adj' }[] = []
+  for (const c of lineCosts(d)) moves.push({ month: c.date.slice(0, 7), kg: c.kg, dir: 'in' })
+  for (const a of live(d.stock_adjustments)) moves.push({ month: a.date.slice(0, 7), kg: Number(a.delta_kg), dir: 'adj' })
+  for (const sl of live(d.sale_lines)) {
+    const s = salesById.get(sl.sale_id)
+    if (s) moves.push({ month: s.date.slice(0, 7), kg: Number(sl.weight_kg), dir: 'out' })
+  }
+  let running = 0
+  for (const mv of moves) if (mv.month < first) running += mv.dir === 'out' ? -mv.kg : mv.kg
+  for (const k of months) {
+    const r = rows.get(k)!
+    for (const mv of moves) {
+      if (mv.month !== k) continue
+      if (mv.dir === 'in') r.inKg += mv.kg
+      if (mv.dir === 'out') r.outKg += mv.kg
+      running += mv.dir === 'out' ? -mv.kg : mv.kg
+    }
+    r.stockKg = round(Math.max(0, running))
+  }
+  return months.map((k) => {
+    const r = rows.get(k)!
+    return { ...r, purchases: round(r.purchases, 2), sales: round(r.sales, 2), profit: round(r.profit, 2), inKg: round(r.inKg), outKg: round(r.outKg) }
+  })
+}

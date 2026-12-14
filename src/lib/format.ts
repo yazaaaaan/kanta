@@ -69,3 +69,14 @@ export function timeAgo(iso: string, lang: Lang = 'en') {
   if (s < 7 * 86400) return rtf.format(-Math.floor(s / 86400), 'day')
   return new Date(iso).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' })
 }
+
+/** ₹1.2L, ₹3.4Cr — for chart axes. */
+export function inrShort(n: number, lang: Lang = 'en') {
+  return new Intl.NumberFormat(locale(lang), { style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 1 }).format(n)
+}
+
+/** "Dec" or "Dec 25" from YYYY-MM. */
+export function monthShort(ym: string, lang: Lang = 'en', withYear = false) {
+  const d = new Date(`${ym}-01T00:00:00Z`)
+  return new Intl.DateTimeFormat(locale(lang), { month: 'short', ...(withYear ? { year: '2-digit' } : {}), timeZone: 'UTC' }).format(d)
+}

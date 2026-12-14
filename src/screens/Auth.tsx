@@ -1,4 +1,5 @@
 import { Logo } from '@/components/Logo'
+import type { BusinessDetails, NewBusiness } from '@/lib/model'
 import { useState, type ReactNode } from 'react'
 import { Button, Field, Input } from '@/components/ui'
 import { useT } from '@/lib/i18n'
@@ -95,25 +96,138 @@ export function SignIn() {
   )
 }
 
+const EMPTY_BUSINESS: NewBusiness = {
+  name: '',
+  kind: null,
+  phone: null,
+  address: null,
+  city: null,
+  state: null,
+  pincode: null,
+  gstin: null,
+  owner_name: '',
+  owner_phone: null,
+}
+
+/** Business and personal details: used on sign-up and (without the personal part) in Settings. */
+export function BusinessFields({ value, onChange, readOnly }: { value: BusinessDetails; onChange: (v: BusinessDetails) => void; readOnly?: boolean }) {
+  const { t } = useT()
+  const set = (k: keyof BusinessDetails) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value })
+  const v = (k: keyof BusinessDetails) => value[k] ?? ''
+  return (
+    <div className="space-y-4">
+      <Field label={t('businessName')}>
+        {(fid) => <Input id={fid} autoComplete="organization" value={v('name')} onChange={set('name')} readOnly={readOnly} />}
+      </Field>
+      <Field label={`${t('businessKind')} (${t('optional')})`} hint={t('businessKindHint')}>
+        {(fid) => <Input id={fid} value={v('kind')} onChange={set('kind')} readOnly={readOnly} />}
+      </Field>
+      <Field label={`${t('businessPhone')} (${t('optional')})`}>
+        {(fid) => <Input id={fid} type="tel" inputMode="tel" autoComplete="tel" value={v('phone')} onChange={set('phone')} readOnly={readOnly} />}
+      </Field>
+      <Field label={`${t('address')} (${t('optional')})`}>
+        {(fid) => <Input id={fid} autoComplete="street-address" value={v('address')} onChange={set('address')} readOnly={readOnly} />}
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t('city')}>
+          {(fid) => <Input id={fid} autoComplete="address-level2" value={v('city')} onChange={set('city')} readOnly={readOnly} />}
+        </Field>
+        <Field label={t('pincode')}>
+          {(fid) => (
+            <Input id={fid} inputMode="numeric" autoComplete="postal-code" maxLength={6} value={v('pincode')} onChange={set('pincode')} readOnly={readOnly} />
+          )}
+        </Field>
+      </div>
+      <Field label={t('state')}>
+        {(fid) => <Input id={fid} autoComplete="address-level1" value={v('state')} onChange={set('state')} readOnly={readOnly} />}
+      </Field>
+      <Field label={`GSTIN (${t('optional')})`} hint={t('gstinHint')}>
+        {(fid) => (
+          <Input
+            id={fid}
+            autoCapitalize="characters"
+            maxLength={15}
+            value={v('gstin')}
+            onChange={(e) => onChange({ ...value, gstin: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '') })}
+            readOnly={readOnly}
+          />
+        )}
+      </Field>
+    </div>
+  )
+}
+
 export function SetupOwner() {
   const { t } = useT()
-  const { claimOwnership, signOut } = useSession()
-  const [name, setName] = useState('')
+  const { createBusiness, signOut } = useSession()
+  const [b, setB] = useState<NewBusiness>(EMPTY_BUSINESS)
+  const [step, setStep] = useState<1 | 2>(1)
+  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const gstOk = !b.gstin || /^[0-9]{2}[A-Z0-9]{13}$/.test(b.gstin)
   return (
     <Frame>
-      <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight">{t('setupTitle')}</h1>
-      <p className="mt-2 text-steel">{t('setupBody')}</p>
-      <div className="mt-8 space-y-4">
-        <Field label={t('yourName')}>{(fid) => <Input id={fid} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        {err && <p className="rounded-xl bg-loss-soft px-4 py-3 text-sm text-loss">{err}</p>}
-        <Button block disabled={!name.trim()} onClick={() => claimOwnership(name.trim()).catch((e: Error) => setErr(e.message))}>
-          {t('becomeOwner')}
-        </Button>
+      <p className="text-sm font-medium text-brand">
+        {t('step')} {step} / 2
+      </p>
+      <h1 className="mt-1 font-display text-3xl font-extrabold leading-[1.05] tracking-tight">{step === 1 ? t('setupTitle') : t('aboutYou')}</h1>
+      <p className="mt-2 text-steel">{step === 1 ? t('setupBody') : t('aboutYouBody')}</p>
+      <form
+        className="mt-7 space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (step === 1) {
+            if (b.name.trim() && gstOk) setStep(2)
+            return
+          }
+          setBusy(true)
+          setErr(null)
+          try {
+            await createBusiness(b)
+          } catch (e2) {
+            setErr((e2 as Error).message)
+            setBusy(false)
+          }
+        }}
+      >
+        {step === 1 ? (
+          <>
+            <BusinessFields value={b} onChange={(v) => setB({ ...b, ...v })} />
+            {!gstOk && <p className="text-sm text-loss">{t('gstinBad')}</p>}
+            <Button type="submit" block disabled={!b.name.trim() || !gstOk}>
+              {t('next')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Field label={t('yourName')}>
+              {(fid) => <Input id={fid} autoComplete="name" value={b.owner_name} onChange={(e) => setB({ ...b, owner_name: e.target.value })} />}
+            </Field>
+            <Field label={`${t('yourPhone')} (${t('optional')})`}>
+              {(fid) => (
+                <Input
+                  id={fid}
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={b.owner_phone ?? ''}
+                  onChange={(e) => setB({ ...b, owner_phone: e.target.value })}
+                />
+              )}
+            </Field>
+            {err && <p className="rounded-xl bg-loss-soft px-4 py-3 text-sm text-loss">{err}</p>}
+            <Button type="submit" block disabled={busy || !b.owner_name.trim()}>
+              {busy ? t('loading') : t('createBusiness')}
+            </Button>
+            <Button variant="ghost" block onClick={() => setStep(1)}>
+              {t('back')}
+            </Button>
+          </>
+        )}
         <Button variant="ghost" block onClick={() => void signOut()}>
           {t('signOut')}
         </Button>
-      </div>
+      </form>
     </Frame>
   )
 }

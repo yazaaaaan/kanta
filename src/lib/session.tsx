@@ -5,7 +5,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { clearLocal, db, getMeta, setMeta } from './db'
-import { MONEY_TABLES, type Profile, type Role } from './model'
+import { MONEY_TABLES, type Business, type BusinessDetails, type NewBusiness, type Profile, type Role } from './model'
 import { cloudEnabled, loginEmail, supabase } from './supabase'
 import { startSync, syncNow } from './sync'
 
@@ -13,6 +13,7 @@ export interface Me {
   id: string
   name: string
   role: Role
+  phone?: string | null
 }
 
 type Status = 'loading' | 'signedOut' | 'needsOwner' | 'noAccess' | 'ready'
@@ -28,7 +29,11 @@ interface SessionValue {
   isManager: boolean
   signIn: (id: string, password: string) => Promise<string | null>
   signUpOwner: (email: string, password: string, name: string) => Promise<string | null>
-  claimOwnership: (name: string) => Promise<void>
+  /** Sign-up: create this login's business and become its owner. */
+  createBusiness: (b: NewBusiness) => Promise<void>
+  business: Business | null
+  saveBusiness: (b: BusinessDetails) => Promise<string | null>
+  saveMyDetails: (name: string, phone: string) => Promise<string | null>
   setLocalName: (name: string) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -56,27 +61,43 @@ async function loadProfile(userId: string): Promise<Profile | null> {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [me, setMe] = useState<Me | null>(null)
+  const [business, setBusiness] = useState<Business | null>(null)
 
-  const adopt = useCallback(async (p: Profile | null, userId: string) => {
-    if (!p || !p.active || p.deleted_at) {
-      setMe(null)
-      setStatus('noAccess')
-      return
+  const loadBusiness = useCallback(async () => {
+    const saved = await getMeta<Business>('business')
+    if (saved) setBusiness(saved)
+    if (!supabase || !navigator.onLine) return
+    const { data } = await supabase.from('businesses').select('*').maybeSingle()
+    if (data) {
+      await setMeta('business', data)
+      setBusiness(data as Business)
     }
-    const prev = await getMeta<Me>('me')
-    // Demoted to staff, or a different person on this phone: drop money data.
-    if ((prev && prev.id !== userId) || p.role === 'staff') {
-      for (const t of MONEY_TABLES) await db.t(t).clear()
-      const since = (await getMeta<Record<string, string>>('pulledUntil')) ?? {}
-      for (const t of MONEY_TABLES) delete since[t]
-      await setMeta('pulledUntil', since)
-    }
-    const next: Me = { id: userId, name: p.display_name, role: p.role }
-    await setMeta('me', next)
-    setMe(next)
-    setStatus('ready')
-    startSync()
   }, [])
+
+  const adopt = useCallback(
+    async (p: Profile | null, userId: string) => {
+      if (!p || !p.active || p.deleted_at) {
+        setMe(null)
+        setStatus('noAccess')
+        return
+      }
+      const prev = await getMeta<Me>('me')
+      // Demoted to staff, or a different person on this phone: drop money data.
+      if ((prev && prev.id !== userId) || p.role === 'staff') {
+        for (const t of MONEY_TABLES) await db.t(t).clear()
+        const since = (await getMeta<Record<string, string>>('pulledUntil')) ?? {}
+        for (const t of MONEY_TABLES) delete since[t]
+        await setMeta('pulledUntil', since)
+      }
+      const next: Me = { id: userId, name: p.display_name, role: p.role, phone: p.phone ?? null }
+      await setMeta('me', next)
+      setMe(next)
+      setStatus('ready')
+      startSync()
+      void loadBusiness()
+    },
+    [loadBusiness],
+  )
 
   const resolveUser = useCallback(
     async (userId: string) => {
@@ -86,8 +107,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!supabase) return
       const { data } = await supabase.rpc('app_role')
       if (data) return adopt(await loadProfile(userId), userId)
-      const { count } = await supabase.from('profiles').select('id', { count: 'exact', head: true })
-      setStatus(count === 0 || count == null ? 'needsOwner' : 'noAccess')
+      // Not on any team: this person can set up a business of their own.
+      setStatus('needsOwner')
     },
     [adopt],
   )
@@ -100,6 +121,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const local: Me = saved ?? { id: 'local', name: 'Owner', role: 'owner' }
         if (!saved) await setMeta('me', local)
         setMe(local)
+        setBusiness((await getMeta<Business>('business')) ?? null)
         setStatus('ready')
         startSync()
       })()
@@ -118,6 +140,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const saved = await getMeta<Me>('me')
       if (saved?.id === userId) {
         setMe(saved)
+        setBusiness((await getMeta<Business>('business')) ?? null)
         setStatus('ready')
         startSync()
       }
@@ -151,16 +174,61 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return null
   }, [])
 
-  const claimOwnership = useCallback(
-    async (name: string) => {
+  const createBusiness = useCallback(
+    async (b: NewBusiness) => {
       if (!supabase) return
       const { data: s } = await supabase.auth.getSession()
-      const { data, error } = await supabase.rpc('claim_ownership', { p_name: name })
+      const { error } = await supabase.rpc('create_business', {
+        p_business_name: b.name,
+        p_kind: b.kind,
+        p_business_phone: b.phone,
+        p_address: b.address,
+        p_city: b.city,
+        p_state: b.state,
+        p_pincode: b.pincode,
+        p_gstin: b.gstin,
+        p_owner_name: b.owner_name,
+        p_owner_phone: b.owner_phone,
+      })
       if (error) throw error
-      if (data === 'owner' || data === 'admin' || data === 'staff') await resolveUser(s.session!.user.id)
-      else setStatus('noAccess')
+      await resolveUser(s.session!.user.id)
     },
     [resolveUser],
+  )
+
+  const saveBusiness = useCallback(
+    async (d: BusinessDetails) => {
+      const clean = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || null : v])) as BusinessDetails
+      if (!clean.name) return 'Business name is required'
+      if (!supabase) {
+        const next: Business = { id: 'local', email: null, ...clean, name: clean.name }
+        await setMeta('business', next)
+        setBusiness(next)
+        return null
+      }
+      const id = business?.id ?? (await getMeta<Business>('business'))?.id
+      const { data, error } = await supabase.from('businesses').update(clean).eq('id', id!).select('*').maybeSingle()
+      if (error || !data) return error?.message ?? 'Could not save'
+      await setMeta('business', data)
+      setBusiness(data as Business)
+      return null
+    },
+    [business],
+  )
+
+  const saveMyDetails = useCallback(
+    async (name: string, phone: string) => {
+      if (!name.trim()) return 'Name is required'
+      if (supabase) {
+        const { error } = await supabase.rpc('update_my_details', { p_name: name, p_phone: phone })
+        if (error) return error.message
+      }
+      const next = { ...(me as Me), name: name.trim(), phone: phone.trim() || null }
+      await setMeta('me', next)
+      setMe(next)
+      return null
+    },
+    [me],
   )
 
   const setLocalName = useCallback(async (name: string) => {
@@ -175,6 +243,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut()
     await clearLocal()
     setMe(null)
+    setBusiness(null)
     setStatus('signedOut')
   }, [])
 
@@ -188,11 +257,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isManager: role === 'owner' || role === 'admin',
       signIn,
       signUpOwner,
-      claimOwnership,
+      createBusiness,
+      business,
+      saveBusiness,
+      saveMyDetails,
       setLocalName,
       signOut,
     }
-  }, [status, me, signIn, signUpOwner, claimOwnership, setLocalName, signOut])
+  }, [status, me, signIn, signUpOwner, createBusiness, business, saveBusiness, saveMyDetails, setLocalName, signOut])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

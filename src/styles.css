@@ -79,6 +79,8 @@
   --color-in-soft: var(--ref-green-945);
   --color-loss: var(--ref-red-505);
   --color-loss-soft: var(--ref-red-935);
+  /* Charts: purchases next to sales (brand). Validated for colour-blind separation on cards. */
+  --color-chart-buy: oklch(63% 0.125 78);
   /* Text on a filled brand, loss or brass surface */
   --color-on-accent: oklch(100% 0 0);
   /* The weighbridge readout: dark in both themes */
@@ -109,6 +111,7 @@
   --color-in-soft: oklch(28% 0.05 152);
   --color-loss: oklch(70% 0.17 25);
   --color-loss-soft: oklch(28% 0.06 25);
+  --color-chart-buy: oklch(70% 0.13 80);
   --color-on-accent: oklch(16.5% 0.014 258);
   --color-panel: oklch(23.5% 0.03 252);
   --color-on-panel: oklch(96.6% 0.005 255);
@@ -245,7 +248,10 @@
   animation: fade-out 200ms var(--ease-in) both;
 }
 /* The weighbridge bar on the stock screen fills once, when it first shows. */
-.fill-in {
+.chart-in {
+  animation: fade 400ms var(--ease-out) both;
+}
+.grow-x {
   transform-origin: left;
   animation: fill 700ms var(--ease-out) both;
 }
@@ -269,7 +275,8 @@
   .closing.sheet-backdrop {
     animation: fade-out 120ms linear both;
   }
-  .fill-in {
+  .grow-x,
+  .chart-in {
     animation: none;
   }
   .tab-pill {

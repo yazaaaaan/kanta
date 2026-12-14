@@ -113,7 +113,14 @@ export function Home() {
         </div>
 
         {canSeeMoney && (
-          <Section title={t('thisMonth')}>
+          <Section
+            title={t('thisMonth')}
+            aside={
+              <Link to="/growth" className="flex items-center gap-0.5 text-sm font-semibold text-brand">
+                {t('seeGrowth')} <ChevronRight className="size-4" />
+              </Link>
+            }
+          >
             <Card className="grid grid-cols-3 divide-x divide-line">
               <Money label={t('purchases')} value={f.inr(purchasesMonth, lang)} />
               <Money label={t('salesWord')} value={f.inr(salesMonth, lang)} />

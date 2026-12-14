@@ -33,7 +33,7 @@ export default async (req: Request) => {
   if (!token) return json(401, { error: 'Not signed in' })
   const { data: caller, error: callerErr } = await admin.auth.getUser(token)
   if (callerErr || !caller.user) return json(401, { error: 'Not signed in' })
-  const { data: me } = await admin.from('profiles').select('role, active').eq('id', caller.user.id).maybeSingle()
+  const { data: me } = await admin.from('profiles').select('role, active, business_id').eq('id', caller.user.id).maybeSingle()
   if (!me || me.role !== 'owner' || !me.active) return json(403, { error: 'Only an owner can manage the team' })
 
   let body: Body
@@ -69,7 +69,7 @@ export default async (req: Request) => {
 
     const { data: profile, error: pErr } = await admin
       .from('profiles')
-      .insert({ id: created.user.id, display_name: name, username, role: body.role, active: true })
+      .insert({ id: created.user.id, display_name: name, username, role: body.role, active: true, business_id: me.business_id })
       .select('*')
       .single()
     if (pErr) {
@@ -81,12 +81,14 @@ export default async (req: Request) => {
 
   if (body.action === 'update') {
     const { data: target } = await admin.from('profiles').select('*').eq('id', body.id).maybeSingle()
-    if (!target) return json(404, { error: 'Not found' })
+    // Only people in the caller's own business.
+    if (!target || target.business_id !== me.business_id) return json(404, { error: 'Not found' })
     if (target.id === caller.user.id) return json(403, { error: 'You cannot change your own access' })
     const { data: founder } = await admin
       .from('profiles')
       .select('id')
       .eq('role', 'owner')
+      .eq('business_id', me.business_id)
       .is('deleted_at', null)
       .order('created_at', { ascending: true })
       .limit(1)

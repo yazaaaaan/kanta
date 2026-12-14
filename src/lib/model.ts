@@ -17,6 +17,27 @@ export interface Profile extends Base {
   username: string | null
   role: Role
   active: boolean
+  business_id?: string | null
+  phone?: string | null
+}
+
+/** The business a login belongs to (one per owner sign-up). */
+export interface Business {
+  id: string
+  name: string
+  kind: string | null
+  phone: string | null
+  email: string | null
+  address: string | null
+  city: string | null
+  state: string | null
+  pincode: string | null
+  gstin: string | null
+}
+export type BusinessDetails = Omit<Business, 'id' | 'email'>
+export interface NewBusiness extends BusinessDetails {
+  owner_name: string
+  owner_phone: string | null
 }
 
 export interface Material extends Base {
