@@ -1,8 +1,8 @@
-import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button, ButtonLink, Card, Dot, Empty, Field, Input, List, NumInput, Page, Row, Section, StickyActions } from '@/components/ui'
-import { netKg } from '@/lib/calc'
+import { netKg, sourcesFor } from '@/lib/calc'
 import { materialName, useBooks } from '@/lib/data'
 import { newRow, save, saveMany } from '@/lib/db'
 import * as f from '@/lib/format'
@@ -95,6 +95,14 @@ export function Stock() {
                     <span>{f.inr(s.value, lang)}</span>
                   </div>
                 )}
+                {(() => {
+                  const n = sourcesFor(b.data, m.id).length
+                  return n > 0 ? (
+                    <p className="mt-1.5 flex items-center gap-0.5 text-xs font-medium text-brand">
+                      {n === 1 ? t('fromOneVendor') : t('fromVendors').replace('{n}', String(n))} <ChevronRight className="size-3.5" />
+                    </p>
+                  ) : null
+                })()}
               </Link>
             ))}
           </List>
@@ -156,6 +164,7 @@ export function MaterialHistory() {
     events.push({ key: a.id, date: a.date, kind: 'adj', kg: Number(a.delta_kg), label: t('correction'), sub: a.reason ?? undefined })
   }
   events.sort((a, c) => c.date.localeCompare(a.date))
+  const sources = sourcesFor(b.data, m.id)
   void netKg
 
   return (
@@ -185,6 +194,41 @@ export function MaterialHistory() {
           </div>
         )}
       </Card>
+
+      {sources.length > 0 && (
+        <Section
+          title={t('collectedFrom')}
+          aside={
+            <span className="text-xs text-steel">
+              {f.weight(
+                sources.reduce((a, x) => a + x.kg, 0),
+                lang,
+              )}
+            </span>
+          }
+        >
+          <Card className="divide-y divide-line">
+            {sources.map((v, i) => (
+              <Link key={v.partyId} to={`/parties/${v.partyId}`} className="block px-4 py-3 active:bg-well">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="truncate font-medium">{b.partyById.get(v.partyId)?.name ?? '—'}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{f.weight(v.kg, lang)}</span>
+                </div>
+                <div className="mt-2 h-1.5 rounded-full bg-brand-soft">
+                  <div className="grow-x h-1.5 rounded-full bg-brand" style={{ width: `${Math.max(2, v.share * 100)}%`, animationDelay: `${i * 60}ms` }} />
+                </div>
+                <div className="mt-1.5 flex justify-between gap-3 text-xs text-steel">
+                  <span>
+                    {Math.round(v.share * 100)}% · {v.loads} {v.loads === 1 ? t('loadWord') : t('loadsWord')}
+                  </span>
+                  {canSeeMoney && <span>{v.avgRate != null ? `${t('avgPaid')} ${f.rate(v.avgRate, lang)}` : t('noRateYet')}</span>}
+                </div>
+              </Link>
+            ))}
+          </Card>
+          <p className="mt-2 px-1 text-xs text-steel">{t('collectedFromHint')}</p>
+        </Section>
+      )}
 
       <Section title={t('history')}>
         {events.length ? (

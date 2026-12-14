@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { growth, ledger, lineCosts, netKg, partyBalances, rateOn, type Data } from './calc'
+import { growth, ledger, sourcesFor, lineCosts, netKg, partyBalances, rateOn, type Data } from './calc'
 
 const base = { created_at: '', updated_at: '', deleted_at: null }
 const mat = (id: string, low = 0) => ({ ...base, id, name: id, name_hi: null, low_stock_kg: low, sort_order: 0, active: true })
@@ -206,5 +206,23 @@ describe('growth by month', () => {
     d.loads.push(load('L1', 'sorted', 1500, 500, '2025-01-01'))
     d.load_lines.push(line('a', 'L1', 'iron', 1000))
     expect(growth(d, '2026-12-14', 2).map((r) => r.stockKg)).toEqual([1000, 1000])
+  })
+})
+
+describe('where a material came from', () => {
+  it('adds up each vendor, biggest first, with the average price paid', () => {
+    const d = empty()
+    d.parties.push({ ...base, id: 'v2', kind: 'vendor', name: 'Suresh', phone: null, place: null, notes: null })
+    d.loads.push(load('A', 'sorted', 400, 100), load('B', 'sorted', 300, 100), { ...load('C', 'sorted', 200, 100), party_id: 'v2' })
+    d.load_lines.push(line('a', 'A', 'iron', 250), line('b', 'B', 'iron', 50), line('c', 'C', 'iron', 200), line('x', 'A', 'copper', 50))
+    d.load_line_prices.push({ ...base, id: 'a', load_line_id: 'a', rate_per_kg: 30 })
+    const s = sourcesFor(d, 'iron')
+    expect(s.map((r) => [r.partyId, r.kg, r.loads])).toEqual([
+      ['v1', 300, 2],
+      ['v2', 200, 1],
+    ])
+    expect(s[0]!.share).toBeCloseTo(0.6)
+    expect(s[0]!.avgRate).toBe(30) // only the priced 250 kg count
+    expect(s[1]!.avgRate).toBeNull()
   })
 })

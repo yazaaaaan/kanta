@@ -409,3 +409,44 @@ export function growth(d: Data, today: string, count = 6, l: Ledger = ledger(d))
     return { ...r, purchases: round(r.purchases, 2), sales: round(r.sales, 2), profit: round(r.profit, 2), inKg: round(r.inKg), outKg: round(r.outKg) }
   })
 }
+
+// ── Where a material came from ────────────────────────────────────────────
+export interface VendorSource {
+  partyId: string
+  kg: number
+  loads: number
+  /** Share of everything collected of this material, 0–1. */
+  share: number
+  /** Average price paid to this vendor (₹/kg) over the priced kg, null if none priced. */
+  avgRate: number | null
+}
+
+/** Everything collected of one material, vendor by vendor (biggest first). Sorted stock only. */
+export function sourcesFor(d: Pick<Data, 'loads' | 'load_lines' | 'load_prices' | 'load_line_prices' | 'rates'>, materialId: string): VendorSource[] {
+  const lineToLoad = new Map(live(d.load_lines).map((l) => [l.id, l.load_id]))
+  const loadById = new Map(live(d.loads).map((l) => [l.id, l]))
+  const acc = new Map<string, { kg: number; loads: Set<string>; pricedKg: number; paid: number }>()
+  for (const c of lineCosts(d)) {
+    if (c.materialId !== materialId) continue
+    const load = loadById.get(lineToLoad.get(c.lineId) ?? '')
+    if (!load) continue
+    let a = acc.get(load.party_id)
+    if (!a) acc.set(load.party_id, (a = { kg: 0, loads: new Set(), pricedKg: 0, paid: 0 }))
+    a.kg += c.kg
+    a.loads.add(load.id)
+    if (c.vendorValue != null) {
+      a.pricedKg += c.kg
+      a.paid += c.vendorValue
+    }
+  }
+  const total = sum([...acc.values()].map((a) => a.kg))
+  return [...acc.entries()]
+    .map(([partyId, a]) => ({
+      partyId,
+      kg: round(a.kg),
+      loads: a.loads.size,
+      share: total ? a.kg / total : 0,
+      avgRate: a.pricedKg ? round(a.paid / a.pricedKg, 2) : null,
+    }))
+    .sort((x, y) => y.kg - x.kg)
+}
