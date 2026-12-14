@@ -8,3 +8,6 @@ dev-dist
 *.tsbuildinfo
 .vapid-private-key.txt
 .vapid-public.txt
+
+.vercel
+.env*
