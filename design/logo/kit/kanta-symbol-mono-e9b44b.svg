@@ -1,0 +1,9 @@
+<svg fill="#e9b44b" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>Kanta</title>
+  
+  <g fill="#e9b44b">
+    <rect x="40" y="46" width="176" height="28"/>
+    <rect x="128" y="74" width="28" height="132"/>
+    <path fill-rule="evenodd" d="M64 132a36 36 0 1 0 72 0a36 36 0 1 0 -72 0Z M86 132a14 14 0 1 0 28 0a14 14 0 1 0 -28 0Z"/>
+    <path d="M156 86 A48 48 0 0 1 189.9 167.9 L170.1 148.1 A20 20 0 0 0 156 114 Z"/>
+  </g>
+</svg>

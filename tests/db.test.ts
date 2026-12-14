@@ -44,6 +44,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/0001_init.sql', 'utf8'))
   await db.exec(readFileSync('supabase/migrations/0002_grants.sql', 'utf8'))
   await db.exec(readFileSync('supabase/migrations/0003_owners.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/0004_staff_add_material.sql', 'utf8'))
   await db.exec(`
     insert into auth.users values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}'), ('${COOWNER}');
   `)
@@ -100,6 +101,13 @@ describe('roles', () => {
   it('lets only managers edit materials', async () => {
     expect(await as(STAFF, `update materials set name = 'X' returning id`)).toHaveLength(0)
     expect(await as(ADMIN, `update materials set low_stock_kg = 500 returning id`)).toHaveLength(1)
+  })
+
+  it('lets staff add a new material at the gate', async () => {
+    const added = await as(STAFF, `insert into materials (name) values ('Brass scrap') returning id`)
+    expect(added).toHaveLength(1)
+    await expect(as(OUTSIDER, `insert into materials (name) values ('Tin')`)).rejects.toThrow(/row-level security/)
+    expect(await as(STAFF, `update materials set name = 'Brass' where name = 'Brass scrap' returning id`)).toHaveLength(0)
   })
 
   it('shows nothing to someone who is not a member', async () => {

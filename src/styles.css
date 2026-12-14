@@ -10,33 +10,47 @@
 @import '@fontsource/ibm-plex-sans-devanagari/500.css';
 @import '@fontsource/ibm-plex-sans-devanagari/600.css';
 
-/* Kanta colour system: a clean ledger with a weighbridge readout.
+/* Kanta colour system: steel-blue ledger, brass needle.
 
    Two layers. The palette (--ref-*) holds the only raw colour values, in OKLCH
    so lightness steps are perceptually even. Screens use the roles below it
-   (paper, card, ink, steel, rust, in, loss...), never raw values. Every text /
-   background pair used in the app passes WCAG AA (4.5:1); checked 2026-12-14.
+   (paper, card, ink, steel, brand, brass, in, loss...), never raw values. Every
+   text / background pair used in the app passes WCAG AA (4.5:1); checked
+   2026-12-14 (scratch script palette2.py, results in design/logo/README.md).
 
-   Warm neutrals share one hue (about 85deg) so greys never drift green or blue.
-   Rust is the brand: the colour of scrap iron. Green means goods coming in and
-   profit; red means loss and money owed. */
+   Cool neutrals share one hue (255deg) so greys read as clean steel, never
+   muddy. Brand blue is for actions; brass is the weighbridge needle and only
+   sits on the dark ink readout. Green means goods coming in and profit; red
+   means loss and money owed. Blue on ink fails contrast, so it is never used
+   there. */
 :root {
-  --ref-neutral-985: oklch(98.5% 0.003 84.6);
-  --ref-neutral-962: oklch(96.2% 0.006 84.6);
-  --ref-neutral-932: oklch(93.2% 0.009 84.6);
-  --ref-neutral-902: oklch(90.2% 0.012 84.6);
-  --ref-neutral-501: oklch(50.1% 0.012 81.8);
-  --ref-neutral-217: oklch(21.7% 0.006 106.9);
+  --ref-neutral-988: oklch(98.8% 0.003 255);
+  --ref-neutral-966: oklch(96.6% 0.005 255);
+  --ref-neutral-936: oklch(93.6% 0.008 255);
+  --ref-neutral-904: oklch(90.4% 0.011 255);
+  --ref-neutral-500: oklch(50% 0.02 255);
+  --ref-neutral-215: oklch(21.5% 0.025 258);
 
-  --ref-rust-937: oklch(93.7% 0.024 51.2);
-  --ref-rust-553: oklch(55.3% 0.174 38.4);
-  --ref-rust-470: oklch(47% 0.143 37.3);
+  --ref-blue-942: oklch(94.2% 0.025 238);
+  --ref-blue-475: oklch(47.5% 0.105 238);
+  --ref-blue-390: oklch(39% 0.09 240);
 
-  --ref-green-945: oklch(94.5% 0.02 154.9);
+  --ref-brass-950: oklch(95% 0.04 88);
+  --ref-brass-800: oklch(80% 0.135 82);
+  --ref-brass-520: oklch(52% 0.11 75);
+
+  --ref-green-945: oklch(94.5% 0.025 154.9);
   --ref-green-495: oklch(49.5% 0.128 150.3);
 
-  --ref-red-929: oklch(92.9% 0.023 24.1);
+  --ref-red-935: oklch(93.5% 0.025 24.1);
   --ref-red-505: oklch(50.5% 0.19 27.5);
+
+  /* Motion. One house curve (fast start, soft landing) and short durations:
+     this is a tool used fifty times a day, so nothing waits on an animation. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --dur-press: 120ms;
+  --dur-enter: 320ms;
 }
 
 @theme {
@@ -44,23 +58,27 @@
   --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
 
   /* Surfaces */
-  --color-paper: var(--ref-neutral-962); /* page */
-  --color-card: var(--ref-neutral-985); /* raised rows and cards */
-  --color-well: var(--ref-neutral-932); /* sunken: totals, pressed rows */
-  --color-line: var(--ref-neutral-902); /* dividers and borders */
+  --color-paper: var(--ref-neutral-966); /* page */
+  --color-card: var(--ref-neutral-988); /* raised rows and cards */
+  --color-well: var(--ref-neutral-936); /* sunken: totals, pressed rows */
+  --color-line: var(--ref-neutral-904); /* dividers and borders */
   /* Text */
-  --color-ink: var(--ref-neutral-217); /* primary text, the readout panel */
-  --color-steel: var(--ref-neutral-501); /* secondary text, 4.8:1 or better on every surface */
+  --color-ink: var(--ref-neutral-215); /* primary text, the readout panel */
+  --color-steel: var(--ref-neutral-500); /* secondary text, 4.9:1 or better on every surface */
   /* Brand and actions */
-  --color-rust: var(--ref-rust-553);
-  --color-rust-deep: var(--ref-rust-470);
-  --color-rust-soft: var(--ref-rust-937);
-  --color-rust-press: oklch(from var(--ref-rust-553) calc(l - 0.06) c h);
+  --color-brand: var(--ref-blue-475);
+  --color-brand-deep: var(--ref-blue-390);
+  --color-brand-soft: var(--ref-blue-942);
+  --color-brand-press: oklch(from var(--ref-blue-475) calc(l - 0.06) c h);
+  /* The needle: highlights on the dark readout only */
+  --color-brass: var(--ref-brass-800);
+  --color-brass-deep: var(--ref-brass-520);
+  --color-brass-soft: var(--ref-brass-950);
   /* Meaning */
   --color-in: var(--ref-green-495);
   --color-in-soft: var(--ref-green-945);
   --color-loss: var(--ref-red-505);
-  --color-loss-soft: var(--ref-red-929);
+  --color-loss-soft: var(--ref-red-935);
 }
 
 @layer base {
@@ -93,7 +111,7 @@
     font-feature-settings: 'tnum';
   }
   :focus-visible {
-    outline: 2px solid var(--color-rust);
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
   input[type='number']::-webkit-inner-spin-button,
@@ -110,18 +128,108 @@
   padding-top: env(safe-area-inset-top);
 }
 
-/* The weighbridge bar on the stock screen fills once, when it first shows. */
+/* ── Motion ─────────────────────────────────────────────────────────────
+   Three jobs only: answer a press, show where things come from, and one
+   entrance per screen. Content rises 8px and fades in; lists follow 40ms
+   apart (capped, so long lists never wait); the add sheet slides from the
+   + button's edge of the screen and leaves faster than it came. With
+   "reduce motion" on, everything just fades. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes fill {
   from {
     transform: scaleX(0);
   }
 }
+
+.enter {
+  animation: enter var(--dur-enter) var(--ease-out) both;
+}
+.stagger > * {
+  animation: enter 360ms var(--ease-out) both;
+}
+.stagger > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.stagger > :nth-child(4) {
+  animation-delay: 120ms;
+}
+.stagger > :nth-child(5) {
+  animation-delay: 160ms;
+}
+.stagger > :nth-child(6) {
+  animation-delay: 200ms;
+}
+.stagger > :nth-child(n + 7) {
+  animation-delay: 240ms;
+}
+.sheet {
+  animation: sheet-in 300ms var(--ease-out) both;
+}
+.sheet-backdrop {
+  animation: fade 240ms var(--ease-out) both;
+}
+.closing .sheet {
+  animation: sheet-out 200ms var(--ease-in) both;
+}
+.closing.sheet-backdrop {
+  animation: fade-out 200ms var(--ease-in) both;
+}
+/* The weighbridge bar on the stock screen fills once, when it first shows. */
 .fill-in {
   transform-origin: left;
-  animation: fill 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fill 700ms var(--ease-out) both;
 }
+/* The bottom-tab pill slides to the tab you pick (one object moving, not two blinking). */
+.tab-pill {
+  transition:
+    transform 320ms var(--ease-out),
+    opacity 160ms linear;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .enter,
+  .stagger > *,
+  .sheet,
+  .sheet-backdrop {
+    animation: fade 160ms linear both;
+    animation-delay: 0ms;
+  }
+  .closing .sheet,
+  .closing.sheet-backdrop {
+    animation: fade-out 120ms linear both;
+  }
   .fill-in {
     animation: none;
+  }
+  .tab-pill {
+    transition: opacity 120ms linear;
   }
 }

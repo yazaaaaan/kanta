@@ -1,11 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1A1A17"/>
-  <!-- weighbridge: platform, two load cells, readout -->
-  <rect x="96" y="300" width="320" height="40" rx="10" fill="#F4F2EE"/>
-  <rect x="124" y="340" width="40" height="44" rx="6" fill="#F4F2EE" opacity=".55"/>
-  <rect x="348" y="340" width="40" height="44" rx="6" fill="#F4F2EE" opacity=".55"/>
-  <rect x="176" y="128" width="160" height="116" rx="18" fill="#C2410C"/>
-  <rect x="204" y="160" width="104" height="18" rx="9" fill="#F4F2EE"/>
-  <rect x="204" y="196" width="64" height="18" rx="9" fill="#F4F2EE" opacity=".7"/>
-  <rect x="246" y="244" width="20" height="56" fill="#C2410C"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>Kanta</title><rect width="256" height="256" rx="57.6" fill="#121a25"/><g transform="translate(12.54 9.23) scale(0.902)" fill="#e9b44b">
+  
+  <g fill="#e9b44b">
+    <rect x="40" y="46" width="176" height="28"/>
+    <rect x="128" y="74" width="28" height="132"/>
+    <path fill-rule="evenodd" d="M62 132a38 38 0 1 0 76 0a38 38 0 1 0 -76 0Z M83 132a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z"/>
+    <path d="M156 86 A48 48 0 0 1 189.9 167.9 L170.1 148.1 A20 20 0 0 0 156 114 Z"/>
+  </g>
+</g></svg>

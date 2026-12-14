@@ -1,5 +1,6 @@
 import { ChevronLeft } from 'lucide-react'
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -35,7 +36,7 @@ export function Page({
         <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{title}</h1>
         {action}
       </header>
-      {children}
+      <div className="enter">{children}</div>
     </div>
   )
 }
@@ -91,7 +92,7 @@ export function Row({
       )}
     </>
   )
-  const cls = 'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left active:bg-well'
+  const cls = 'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-100 active:bg-well'
   if (to)
     return (
       <Link to={to} className={cls}>
@@ -108,7 +109,7 @@ export function Row({
 }
 
 export function List({ children }: { children: ReactNode }) {
-  return <Card className="divide-y divide-line overflow-hidden">{children}</Card>
+  return <Card className="stagger divide-y divide-line overflow-hidden">{children}</Card>
 }
 
 export function Empty({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
@@ -124,7 +125,7 @@ export function Empty({ title, hint, action }: { title: string; hint?: string; a
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const btn: Record<BtnVariant, string> = {
-  primary: 'bg-rust text-white active:bg-rust-press disabled:bg-rust/50',
+  primary: 'bg-brand text-white active:bg-brand-press disabled:bg-brand/50',
   secondary: 'border border-line bg-card text-ink active:bg-well disabled:text-steel',
   ghost: 'text-ink active:bg-well',
   danger: 'border border-loss/30 bg-card text-loss active:bg-loss-soft',
@@ -161,11 +162,13 @@ export function ButtonLink({ to, variant = 'primary', block, children }: { to: s
 }
 
 /** Save bar pinned above the bottom navigation. */
+/** The save bar pinned to the bottom of a form. Rendered on <body> so the screen's entrance motion never moves it. */
 export function StickyActions({ children }: { children: ReactNode }) {
-  return (
+  return createPortal(
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 backdrop-blur safe-bottom">
       <div className="mx-auto flex max-w-xl gap-3 px-4 py-3">{children}</div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -254,18 +257,18 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Chip({ tone = 'neutral', children }: { tone?: 'neutral' | 'in' | 'loss' | 'rust'; children: ReactNode }) {
+export function Chip({ tone = 'neutral', children }: { tone?: 'neutral' | 'in' | 'loss' | 'brand'; children: ReactNode }) {
   const tones = {
     neutral: 'bg-well text-steel',
     in: 'bg-in-soft text-in',
     loss: 'bg-loss-soft text-loss',
-    rust: 'bg-rust-soft text-rust-deep',
+    brand: 'bg-brand-soft text-brand-deep',
   }
   return <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>
 }
 
 /** Small round icon badge for list rows. */
 export function Dot({ tone, children }: { tone: 'in' | 'out' | 'money' | 'neutral'; children: ReactNode }) {
-  const tones = { in: 'bg-in-soft text-in', out: 'bg-rust-soft text-rust-deep', money: 'bg-well text-ink', neutral: 'bg-well text-steel' }
+  const tones = { in: 'bg-in-soft text-in', out: 'bg-brand-soft text-brand-deep', money: 'bg-well text-ink', neutral: 'bg-well text-steel' }
   return <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-full', tones[tone])}>{children}</span>
 }

@@ -43,7 +43,9 @@ export function Stock() {
     .filter((r) => r.s && (r.m.active || r.s.stockKg !== 0))
     .sort((a, c) => c.s.stockKg - a.s.stockKg)
   const total = rows.reduce((a, r) => a + Math.max(0, r.s.stockKg), 0)
-  const value = rows.reduce((a, r) => a + (r.s.value ?? 0), 0)
+  const held = rows.filter((r) => r.s.stockKg > 0)
+  // A total value only when every material in stock has a cost; a partial sum would understate it.
+  const value = held.every((r) => r.s.value != null) ? held.reduce((a, r) => a + r.s.value!, 0) : null
   const max = Math.max(1, ...rows.map((r) => r.s.stockKg))
 
   return (
@@ -52,11 +54,11 @@ export function Stock() {
       <div className="mt-2 rounded-3xl bg-ink p-5 text-paper">
         <div className="flex items-start justify-between">
           <p className="text-xs font-medium uppercase tracking-[0.12em] text-paper/60">{t('totalStock')}</p>
-          {canSeeMoney && <p className="text-sm text-paper/70 num">{f.inr(value, lang)}</p>}
+          {canSeeMoney && <p className="text-sm text-paper/70 num">{value == null ? t('noRate') : f.inr(value, lang)}</p>}
         </div>
         <p className="mt-2 font-display text-6xl font-extrabold leading-none tracking-tight num">
           {f.tons(total, lang)}
-          <span className="ml-2 text-2xl font-semibold text-paper/60">t</span>
+          <span className="ml-2 text-2xl font-semibold text-brass">t</span>
         </p>
         {b.ledger.toSort.loads.length > 0 && (
           <Link to="/inward?filter=sort" className="mt-4 flex items-center justify-between rounded-xl bg-paper/10 px-3 py-2.5 text-sm">
@@ -83,7 +85,7 @@ export function Stock() {
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-well">
                   <div
-                    className={`fill-in h-full rounded-full ${s.low ? 'bg-loss' : 'bg-rust'}`}
+                    className={`fill-in h-full rounded-full ${s.low ? 'bg-loss' : 'bg-brand'}`}
                     style={{ width: `${Math.max(0, (s.stockKg / max) * 100)}%` }}
                   />
                 </div>
@@ -205,7 +207,7 @@ export function MaterialHistory() {
                 title={e.label}
                 sub={[f.date(e.date, lang), e.sub].filter(Boolean).join(' · ')}
                 right={
-                  <span className={e.kind === 'in' ? 'text-in' : e.kind === 'out' ? 'text-rust' : ''}>
+                  <span className={e.kind === 'in' ? 'text-in' : e.kind === 'out' ? 'text-brand' : ''}>
                     {e.kind === 'out' ? '−' : e.kg >= 0 ? '+' : ''}
                     {f.kg(e.kind === 'out' ? e.kg : e.kg, lang)}
                   </span>

@@ -320,7 +320,7 @@ export function Team() {
               }
               title={p.display_name}
               sub={[p.id === founder ? t('founder') : null, p.id === me?.id ? t('you') : null, p.username].filter(Boolean).join(' · ') || undefined}
-              right={p.active ? <Chip tone={p.role === 'staff' ? 'neutral' : 'rust'}>{t(p.role)}</Chip> : <Chip tone="loss">{t('inactive')}</Chip>}
+              right={p.active ? <Chip tone={p.role === 'staff' ? 'neutral' : 'brand'}>{t(p.role)}</Chip> : <Chip tone="loss">{t('inactive')}</Chip>}
             />
           ))}
         </List>
@@ -411,7 +411,7 @@ export function MemberForm() {
             ))}
           </div>
           {role === 'owner' && existing?.role !== 'owner' && (
-            <p className="mt-2 rounded-xl bg-rust-soft px-4 py-3 text-sm text-rust-deep">{t('makeOwnerWarn')}</p>
+            <p className="mt-2 rounded-xl bg-brand-soft px-4 py-3 text-sm text-brand-deep">{t('makeOwnerWarn')}</p>
           )}
         </fieldset>
         <Field label={existing ? `${t('resetPin')} (${t('optional')})` : t('pin')} hint={t('pinHint')}>

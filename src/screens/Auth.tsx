@@ -10,7 +10,7 @@ function Frame({ children }: { children: ReactNode }) {
       <div className="flex items-center justify-between pt-5">
         <span className="font-display text-lg font-extrabold tracking-tight">
           {t('appName')}
-          <span className="text-rust">.</span>
+          <span className="text-brand">.</span>
         </span>
         <button type="button" className="rounded-full border border-line px-3 py-1.5 text-sm" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>
           {lang === 'en' ? 'हिंदी' : 'English'}
@@ -85,7 +85,7 @@ export function SignIn() {
       </form>
       <button
         type="button"
-        className="mt-6 text-sm font-medium text-rust-deep underline underline-offset-4"
+        className="mt-6 text-sm font-medium text-brand-deep underline underline-offset-4"
         onClick={() => {
           setMode(mode === 'in' ? 'owner' : 'in')
           setMsg(null)
@@ -140,7 +140,7 @@ export function Splash() {
   return (
     <div className="flex min-h-dvh items-center justify-center">
       <span className="font-display text-2xl font-extrabold tracking-tight">
-        Kanta<span className="text-rust">.</span>
+        Kanta<span className="text-brand">.</span>
       </span>
     </div>
   )

@@ -111,7 +111,7 @@ export function InwardList() {
                     title={b.partyById.get(l.party_id)?.name ?? '—'}
                     sub={
                       <span className="flex items-center gap-1.5">
-                        {waiting ? <Chip tone="rust">{t('waitingSort')}</Chip> : <span className="truncate">{names || t('mixedLoad')}</span>}
+                        {waiting ? <Chip tone="brand">{t('waitingSort')}</Chip> : <span className="truncate">{names || t('mixedLoad')}</span>}
                         {canSeeMoney && value == null && <Chip tone="loss">{t('noRate')}</Chip>}
                       </span>
                     }
@@ -315,7 +315,7 @@ export function InwardForm() {
           <div>
             <LinesEditor books={b} lines={lines} onChange={setLines} showRate={canSeeMoney} kgPlaceholder={lines.length === 1 && net ? String(net) : '0'} />
             {diff !== 0 && Math.abs(diff) >= 0.5 && (
-              <p className="mt-2 text-sm text-rust-deep num">
+              <p className="mt-2 text-sm text-brand-deep num">
                 {t('linesTotal')} {f.kg(linesKg, lang)} {t('differs')} {f.kg(Math.abs(diff), lang)}
               </p>
             )}
@@ -414,7 +414,7 @@ export function InwardDetail() {
       </Card>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
-        <Chip tone={waiting ? 'rust' : 'in'}>
+        <Chip tone={waiting ? 'brand' : 'in'}>
           {load.kind === 'mixed' ? (waiting ? t('waitingSort') : `${t('mixedLoad')} · ${t('sorted')}`) : t('sortedLoad')}
         </Chip>
         {canSeeMoney && vendorValue == null && <Chip tone="loss">{t('noRate')}</Chip>}

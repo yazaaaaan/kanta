@@ -234,7 +234,7 @@ export function PartyDetail() {
     >
       <p className="px-1 text-steel">{[t(p.kind === 'both' ? 'both' : p.kind), p.place].filter(Boolean).join(' · ')}</p>
       {p.phone && (
-        <a href={`tel:${p.phone}`} className="mt-2 inline-flex items-center gap-2 px-1 font-medium text-rust-deep">
+        <a href={`tel:${p.phone}`} className="mt-2 inline-flex items-center gap-2 px-1 font-medium text-brand-deep">
           <Phone className="size-4" /> {p.phone}
         </a>
       )}
@@ -253,7 +253,7 @@ export function PartyDetail() {
             {bal.opening !== 0 && <Kv label={t('openingBalance')} value={f.inr(bal.opening, lang)} />}
           </div>
           {bal.unpriced > 0 && (
-            <p className="mt-3 text-sm text-rust-deep">
+            <p className="mt-3 text-sm text-brand-deep">
               <span className="num">{bal.unpriced}</span> {t('needsRate').toLowerCase()}
             </p>
           )}

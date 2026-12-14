@@ -1,9 +1,10 @@
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, Home, IndianRupee, Menu, Plus, Tag, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useT, type Key } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
 import { useSyncStatus } from '@/lib/sync'
+import { reducedMotion } from '@/lib/motion'
 import { cx } from './ui'
 
 const TABS: { to: string; label: Key; icon: typeof Home; end?: boolean }[] = [
@@ -22,7 +23,28 @@ export function Shell() {
   const { canSeeMoney } = useSession()
   const loc = useLocation()
   const [open, setOpen] = useState(false)
-  useEffect(() => setOpen(false), [loc.pathname])
+  const [closing, setClosing] = useState(false)
+  useEffect(() => {
+    setOpen(false)
+    setClosing(false)
+  }, [loc.pathname])
+  // The sheet leaves with its own animation; the state flips when that animation ends.
+  const close = () => (reducedMotion() ? setOpen(false) : setClosing(true))
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [open])
+
+  // Which tab the sliding pill sits under (-1 on screens that are not a tab).
+  const tabIndex = TABS.findIndex((tab) => (tab.end ? loc.pathname === tab.to : loc.pathname === tab.to || loc.pathname.startsWith(tab.to + '/')))
+  // The pill is placed without a slide on first show, then slides between tabs.
+  const pillReady = useRef(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => (pillReady.current = true))
+    return () => cancelAnimationFrame(id)
+  }, [])
   const form = isForm(loc.pathname)
   // The + button lives on the five main tabs only, so it never covers a detail screen's figures.
   const isTab = TABS.some((tab) => tab.to === loc.pathname)
@@ -37,27 +59,40 @@ export function Shell() {
             <button
               type="button"
               aria-label={t('add')}
-              onClick={() => setOpen(true)}
-              className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-[max(1rem,calc(50vw-17rem))] z-30 flex size-14 items-center justify-center rounded-2xl bg-rust text-white shadow-[0_10px_24px_-8px_color-mix(in_oklab,var(--color-rust)_60%,transparent)] transition-transform active:scale-95 motion-reduce:transition-none"
+              onClick={() => {
+                setClosing(false)
+                setOpen(true)
+              }}
+              className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-[max(1rem,calc(50vw-17rem))] z-30 flex size-14 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_10px_24px_-8px_color-mix(in_oklab,var(--color-brand)_60%,transparent)] transition-transform active:scale-95 motion-reduce:transition-none"
             >
               <Plus className="size-7" strokeWidth={2.25} />
             </button>
           )}
 
           <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 backdrop-blur safe-bottom">
-            <div className="mx-auto grid max-w-xl grid-cols-5">
+            <div className="relative mx-auto grid max-w-xl grid-cols-5">
+              <span
+                aria-hidden
+                className={cx('pointer-events-none absolute left-0 top-2 flex w-1/5 justify-center', pillReady.current && 'tab-pill')}
+                style={{ transform: `translateX(${Math.max(0, tabIndex) * 100}%)`, opacity: tabIndex < 0 ? 0 : 1 }}
+              >
+                <span className="h-7 w-12 rounded-full bg-brand-soft" />
+              </span>
               {TABS.map(({ to, label, icon: Icon, end }) => (
                 <NavLink
                   key={to}
                   to={to}
                   end={end}
                   className={({ isActive }) =>
-                    cx('flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium', isActive ? 'text-ink' : 'text-steel')
+                    cx(
+                      'relative flex min-h-16 flex-col items-center gap-1 pb-1.5 pt-2 text-[11px] font-medium leading-4 transition-colors duration-200',
+                      isActive ? 'text-brand-deep' : 'text-steel',
+                    )
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      <span className={cx('flex h-7 w-12 items-center justify-center rounded-full transition-colors', isActive && 'bg-well')}>
+                      <span className="flex h-7 w-12 items-center justify-center">
                         <Icon className="size-5" strokeWidth={isActive ? 2.25 : 1.75} />
                       </span>
                       {t(label)}
@@ -71,25 +106,29 @@ export function Shell() {
       )}
 
       {open && (
-        <div className="fixed inset-0 z-40 flex items-end bg-ink/30" onClick={() => setOpen(false)}>
+        <div
+          className={cx('sheet-backdrop fixed inset-0 z-40 flex items-end bg-ink/30', closing && 'closing')}
+          onClick={close}
+          onAnimationEnd={(e) => {
+            if (closing && e.target === e.currentTarget) {
+              setOpen(false)
+              setClosing(false)
+            }
+          }}
+        >
           <div
-            className="mx-auto w-full max-w-xl rounded-t-3xl bg-paper p-4 pb-6 safe-bottom"
+            className="sheet mx-auto w-full max-w-xl rounded-t-3xl bg-paper p-4 pb-6 safe-bottom"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
             <div className="mb-3 flex items-center justify-between px-1">
               <p className="font-display text-lg font-bold">{t('add')}</p>
-              <button
-                type="button"
-                aria-label={t('cancel')}
-                onClick={() => setOpen(false)}
-                className="flex size-10 items-center justify-center rounded-full active:bg-well"
-              >
+              <button type="button" aria-label={t('cancel')} onClick={close} className="flex size-10 items-center justify-center rounded-full active:bg-well">
                 <X className="size-5" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="stagger grid grid-cols-2 gap-3">
               <QuickAction to="/inward/new" icon={ArrowDownToLine} label={t('newInward')} tone="in" />
               <QuickAction to="/outward/new" icon={ArrowUpFromLine} label={t('newSale')} tone="out" />
               {canSeeMoney && <QuickAction to="/parties/pay" icon={IndianRupee} label={t('newPayment')} />}
@@ -105,7 +144,7 @@ export function Shell() {
 function QuickAction({ to, icon: Icon, label, tone }: { to: string; icon: typeof Home; label: string; tone?: 'in' | 'out' }) {
   return (
     <Link to={to} className="flex min-h-24 flex-col justify-between rounded-2xl border border-line bg-card p-4 active:bg-well">
-      <Icon className={cx('size-6', tone === 'in' ? 'text-in' : tone === 'out' ? 'text-rust' : 'text-ink')} />
+      <Icon className={cx('size-6', tone === 'in' ? 'text-in' : tone === 'out' ? 'text-brand' : 'text-ink')} />
       <span className="font-semibold leading-tight">{label}</span>
     </Link>
   )
@@ -117,8 +156,8 @@ export function SyncPill() {
   const { t } = useT()
   const map = {
     local: { label: t('localOnly'), dot: 'bg-steel' },
-    offline: { label: t('offline'), dot: 'bg-rust' },
-    syncing: { label: t('syncing'), dot: 'bg-rust animate-pulse' },
+    offline: { label: t('offline'), dot: 'bg-brass-deep' },
+    syncing: { label: t('syncing'), dot: 'bg-brand animate-pulse' },
     synced: { label: t('synced'), dot: 'bg-in' },
     error: { label: t('syncError'), dot: 'bg-loss' },
   }[s.state]
