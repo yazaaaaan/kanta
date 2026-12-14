@@ -11,6 +11,11 @@ const OUTSIDER = '00000000-0000-0000-0000-00000000000d'
 const COOWNER = '00000000-0000-0000-0000-00000000000e'
 /** Owner of a second, unrelated business (signs up after 0007). */
 const RIVAL = '00000000-0000-0000-0000-00000000000f'
+/** Signs up after 0008 and has to be approved. */
+const NEWBIE = '00000000-0000-0000-0000-000000000010'
+const NOSY = '00000000-0000-0000-0000-000000000011'
+const INVITED = '00000000-0000-0000-0000-000000000012'
+const UNCONFIRMED = '00000000-0000-0000-0000-000000000013'
 
 let db: PGlite
 
@@ -37,7 +42,7 @@ beforeAll(async () => {
     create role anon;
     create role service_role;
     create schema auth;
-    create table auth.users (id uuid primary key, email text);
+    create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now());
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth to authenticated;
@@ -50,7 +55,9 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/0005_push.sql', 'utf8'))
   await db.exec(readFileSync('supabase/migrations/0006_invites.sql', 'utf8'))
   await db.exec(`
-    insert into auth.users values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}'), ('${COOWNER}'), ('${RIVAL}');
+    insert into auth.users (id) values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}'), ('${COOWNER}'), ('${RIVAL}');
+    insert into auth.users (id, email) values ('${NEWBIE}', 'new@example.com'), ('${NOSY}', 'nosy@example.com'), ('${INVITED}', 'Invited@Example.com');
+    insert into auth.users (id, email, email_confirmed_at) values ('${UNCONFIRMED}', 'sneaky@example.com', null);
   `)
   // First sign-in claims ownership; a second claim does not.
   expect((await as<{ claim_ownership: string }>(OWNER, `select claim_ownership('Yazan')`))[0]!.claim_ownership).toBe('owner')
@@ -80,6 +87,62 @@ beforeAll(async () => {
   await as(RIVAL, `select create_business('Gupta Metals', 'Scrap dealer', null, null, 'Pune', 'MH', null, null, 'Ravi Gupta', null)`)
   await as(RIVAL, `insert into materials (id, name) values ('10000000-0000-0000-0000-000000000099', 'Copper')`)
   await as(RIVAL, `insert into parties (id, kind, name) values ('20000000-0000-0000-0000-000000000099', 'vendor', 'Rival vendor')`)
+
+  // New businesses need approval from here on.
+  await db.exec(readFileSync('supabase/migrations/0008_business_approval.sql', 'utf8'))
+})
+
+describe('business approval', () => {
+  const req = (name: string) => `select request_business('${name}', 'Scrap', null, null, 'Delhi', 'DL', null, null, 'Amit', null) as id`
+
+  it('stops anyone creating a business without approval', async () => {
+    await expect(as(NEWBIE, `select create_business('Sneaky', null, null, null, null, null, null, null, 'Amit', null)`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('turns sign-up into a pending request the applicant can see, and no one else', async () => {
+    await as(NEWBIE, req('Amit Metals'))
+    expect(await as<{ status: string; email: string }>(NEWBIE, 'select status, email from business_requests')).toEqual([{ status: 'pending', email: 'new@example.com' }])
+    expect(await as(NOSY, 'select id from business_requests')).toHaveLength(0)
+    expect(await as(OWNER, 'select id from business_requests')).toHaveLength(0)
+    expect(await as(NEWBIE, 'select id from businesses')).toHaveLength(0)
+  })
+
+  it('lets only the server approve', async () => {
+    const [{ id }] = (await as<{ id: string }>(NEWBIE, 'select id from business_requests')) as [{ id: string }]
+    await expect(as(NEWBIE, `select approve_business_request('${id}')`)).rejects.toThrow(/permission denied/)
+    await expect(as(OWNER, `select approve_business_request('${id}')`)).rejects.toThrow(/permission denied/)
+    await server(`select approve_business_request('${id}')`)
+    await server(`select approve_business_request('${id}')`) // twice is harmless
+    expect(await as<{ name: string }>(NEWBIE, 'select name from businesses')).toEqual([{ name: 'Amit Metals' }])
+    expect(await as<{ role: string }>(NEWBIE, 'select role from profiles where id = auth.uid()')).toEqual([{ role: 'owner' }])
+    expect(await as<{ status: string }>(NEWBIE, 'select status from business_requests')).toEqual([{ status: 'approved' }])
+    // An approved owner can't ask for a second business.
+    await expect(as(NEWBIE, req('Second'))).rejects.toThrow(/already belongs/)
+  })
+
+  it('sets up an invited email straight away, once, and only when the email is confirmed', async () => {
+    await server(`insert into business_preapprovals (email) values ('invited@example.com'), ('sneaky@example.com')`)
+    await as(INVITED, req('Invited Traders'))
+    expect(await as<{ name: string }>(INVITED, 'select name from businesses')).toEqual([{ name: 'Invited Traders' }])
+    expect(await server(`select used_by from business_preapprovals where email = 'invited@example.com'`)).toEqual([{ used_by: INVITED }])
+    // Someone who signed up with that address but never confirmed it waits like everyone else.
+    await as(UNCONFIRMED, req('Not yet'))
+    expect(await as<{ status: string }>(UNCONFIRMED, 'select status from business_requests')).toEqual([{ status: 'pending' }])
+  })
+
+  it('never lets a phone read or add invited emails', async () => {
+    await expect(as(OWNER, 'select * from business_preapprovals')).rejects.toThrow(/permission denied/)
+    await expect(as(NEWBIE, `insert into business_preapprovals (email) values ('me@x.com')`)).rejects.toThrow(/permission denied/)
+  })
+
+  it('lets a rejected applicant fix the details and ask again', async () => {
+    await as(NOSY, req('First try'))
+    await server(`update business_requests set status = 'rejected', decided_at = now() where user_id = '${NOSY}'`)
+    await as(NOSY, req('Second try'))
+    expect(await as<{ status: string; business_name: string }>(NOSY, 'select status, business_name from business_requests')).toEqual([
+      { status: 'pending', business_name: 'Second try' },
+    ])
+  })
 })
 
 describe('many businesses', () => {
@@ -114,7 +177,7 @@ describe('many businesses', () => {
   })
 
   it('stops a login that already has a business from creating another', async () => {
-    await expect(as(OWNER, `select create_business('Second', null, null, null, null, null, null, null, 'Yazan', null)`)).rejects.toThrow(/already belongs/)
+    await expect(as(OWNER, `select create_business('Second', null, null, null, null, null, null, null, 'Yazan', null)`)).rejects.toThrow(/already belongs|permission denied/)
   })
 })
 

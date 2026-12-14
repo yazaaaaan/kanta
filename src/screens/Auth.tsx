@@ -1,6 +1,7 @@
 import { Logo } from '@/components/Logo'
 import type { BusinessDetails, NewBusiness } from '@/lib/model'
-import { useState, type ReactNode } from 'react'
+import { Hourglass } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Field, Input } from '@/components/ui'
 import { useT } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
@@ -159,8 +160,8 @@ export function BusinessFields({ value, onChange, readOnly }: { value: BusinessD
 
 export function SetupOwner() {
   const { t } = useT()
-  const { createBusiness, signOut } = useSession()
-  const [b, setB] = useState<NewBusiness>(EMPTY_BUSINESS)
+  const { createBusiness, signOut, request } = useSession()
+  const [b, setB] = useState<NewBusiness>(request ? { ...EMPTY_BUSINESS, ...request } : EMPTY_BUSINESS)
   const [step, setStep] = useState<1 | 2>(1)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -172,6 +173,7 @@ export function SetupOwner() {
       </p>
       <h1 className="mt-1 font-display text-3xl font-extrabold leading-[1.05] tracking-tight">{step === 1 ? t('setupTitle') : t('aboutYou')}</h1>
       <p className="mt-2 text-steel">{step === 1 ? t('setupBody') : t('aboutYouBody')}</p>
+      {request?.status === 'rejected' && step === 1 && <p className="mt-4 rounded-xl bg-loss-soft px-4 py-3 text-sm text-loss">{t('requestRejected')}</p>}
       <form
         className="mt-7 space-y-4"
         onSubmit={async (e) => {
@@ -217,7 +219,7 @@ export function SetupOwner() {
             </Field>
             {err && <p className="rounded-xl bg-loss-soft px-4 py-3 text-sm text-loss">{err}</p>}
             <Button type="submit" block disabled={busy || !b.owner_name.trim()}>
-              {busy ? t('loading') : t('createBusiness')}
+              {busy ? t('loading') : t('sendForApproval')}
             </Button>
             <Button variant="ghost" block onClick={() => setStep(1)}>
               {t('back')}
@@ -228,6 +230,45 @@ export function SetupOwner() {
           {t('signOut')}
         </Button>
       </form>
+    </Frame>
+  )
+}
+
+export function AwaitingApproval() {
+  const { t } = useT()
+  const { request, recheck, signOut } = useSession()
+  const [busy, setBusy] = useState(false)
+  // Look again whenever the app comes back to the front.
+  useEffect(() => {
+    const onShow = () => document.visibilityState === 'visible' && void recheck()
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [recheck])
+  return (
+    <Frame>
+      <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand-deep">
+        <Hourglass className="size-6" />
+      </span>
+      <h1 className="mt-5 font-display text-3xl font-extrabold leading-[1.05] tracking-tight">{t('waitingTitle')}</h1>
+      <p className="mt-2 text-steel">
+        {t('waitingBody1')} <span className="font-semibold text-ink">{request?.name}</span> {t('waitingBody2')}
+      </p>
+      <div className="mt-8 space-y-3">
+        <Button
+          block
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            await recheck()
+            setBusy(false)
+          }}
+        >
+          {busy ? t('loading') : t('checkAgain')}
+        </Button>
+        <Button variant="ghost" block onClick={() => void signOut()}>
+          {t('signOut')}
+        </Button>
+      </div>
     </Frame>
   )
 }

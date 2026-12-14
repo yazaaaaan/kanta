@@ -16,7 +16,12 @@ export interface Me {
   phone?: string | null
 }
 
-type Status = 'loading' | 'signedOut' | 'needsOwner' | 'noAccess' | 'ready'
+type Status = 'loading' | 'signedOut' | 'needsOwner' | 'awaitingApproval' | 'noAccess' | 'ready'
+
+/** This login's request to set up a business, if any. */
+export interface BusinessRequest extends NewBusiness {
+  status: 'pending' | 'approved' | 'rejected'
+}
 
 interface SessionValue {
   status: Status
@@ -29,8 +34,11 @@ interface SessionValue {
   isManager: boolean
   signIn: (id: string, password: string) => Promise<string | null>
   signUpOwner: (email: string, password: string, name: string) => Promise<string | null>
-  /** Sign-up: create this login's business and become its owner. */
+  /** Sign-up: ask to set up a business (approved by the platform owner, or at once if invited). */
   createBusiness: (b: NewBusiness) => Promise<void>
+  request: BusinessRequest | null
+  /** Look again whether the request was approved. */
+  recheck: () => Promise<void>
   business: Business | null
   saveBusiness: (b: BusinessDetails) => Promise<string | null>
   saveMyDetails: (name: string, phone: string) => Promise<string | null>
@@ -62,6 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [me, setMe] = useState<Me | null>(null)
   const [business, setBusiness] = useState<Business | null>(null)
+  const [request, setRequest] = useState<BusinessRequest | null>(null)
 
   const loadBusiness = useCallback(async () => {
     const saved = await getMeta<Business>('business')
@@ -107,8 +116,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!supabase) return
       const { data } = await supabase.rpc('app_role')
       if (data) return adopt(await loadProfile(userId), userId)
-      // Not on any team: this person can set up a business of their own.
-      setStatus('needsOwner')
+      // Not on any team: they can ask to set up a business of their own.
+      const { data: r } = await supabase.from('business_requests').select('*').eq('user_id', userId).maybeSingle()
+      const req: BusinessRequest | null = r
+        ? {
+            status: r.status,
+            name: r.business_name,
+            kind: r.kind,
+            phone: r.business_phone,
+            address: r.address,
+            city: r.city,
+            state: r.state,
+            pincode: r.pincode,
+            gstin: r.gstin,
+            owner_name: r.owner_name,
+            owner_phone: r.owner_phone,
+          }
+        : null
+      setRequest(req)
+      setStatus(req?.status === 'pending' ? 'awaitingApproval' : 'needsOwner')
     },
     [adopt],
   )
@@ -178,7 +204,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async (b: NewBusiness) => {
       if (!supabase) return
       const { data: s } = await supabase.auth.getSession()
-      const { error } = await supabase.rpc('create_business', {
+      const { error } = await supabase.rpc('request_business', {
         p_business_name: b.name,
         p_kind: b.kind,
         p_business_phone: b.phone,
@@ -191,10 +217,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         p_owner_phone: b.owner_phone,
       })
       if (error) throw error
+      // Email the approver (skipped when the email was invited and the business already exists).
+      await fetch('/.netlify/functions/platform', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${s.session!.access_token}` },
+        body: JSON.stringify({ action: 'submitted' }),
+      }).catch(() => undefined)
       await resolveUser(s.session!.user.id)
     },
     [resolveUser],
   )
+
+  const recheck = useCallback(async () => {
+    if (!supabase) return
+    const { data: s } = await supabase.auth.getSession()
+    if (s.session) await resolveUser(s.session.user.id)
+  }, [resolveUser])
 
   const saveBusiness = useCallback(
     async (d: BusinessDetails) => {
@@ -258,13 +296,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signIn,
       signUpOwner,
       createBusiness,
+      request,
+      recheck,
       business,
       saveBusiness,
       saveMyDetails,
       setLocalName,
       signOut,
     }
-  }, [status, me, signIn, signUpOwner, createBusiness, business, saveBusiness, saveMyDetails, setLocalName, signOut])
+  }, [status, me, signIn, signUpOwner, createBusiness, request, recheck, business, saveBusiness, saveMyDetails, setLocalName, signOut])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

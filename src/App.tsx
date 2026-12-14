@@ -4,9 +4,10 @@ import { Shell } from './components/Shell'
 import { BooksProvider } from './lib/data'
 import { I18nProvider } from './lib/i18n'
 import { SessionProvider, useSession } from './lib/session'
-import { Frame, NoAccess, SetupOwner, SignIn, Splash } from './screens/Auth'
+import { AwaitingApproval, Frame, NoAccess, SetupOwner, SignIn, Splash } from './screens/Auth'
 import { InviteForm, Join, JoinWhileSignedIn } from './screens/Invites'
 import { Growth } from './screens/Growth'
+import { Platform } from './screens/Platform'
 import { Activity } from './screens/Activity'
 import { Home } from './screens/Home'
 import { InwardDetail, InwardForm, InwardList, SortLoad } from './screens/Inward'
@@ -38,6 +39,7 @@ function Gate() {
       </Routes>
     )
   if (status === 'needsOwner') return <SetupOwner />
+  if (status === 'awaitingApproval') return <AwaitingApproval />
   if (status === 'noAccess') return <NoAccess />
   return <AppRoutes />
 }
@@ -161,6 +163,7 @@ function AppRoutes() {
             }
           />
           <Route path="growth" element={<Growth />} />
+          <Route path="platform" element={<Platform />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
