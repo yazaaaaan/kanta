@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react'
 import type { Table } from 'dexie'
 import { db, getMeta, setMeta, setWriteListener } from './db'
 import { ALL_TABLES, PRIMARY_KEY, type TableName } from './model'
+import { announce } from './push'
 import { supabase } from './supabase'
 
 export type SyncState = 'local' | 'offline' | 'syncing' | 'synced' | 'error'
@@ -55,6 +56,7 @@ async function push(): Promise<boolean> {
   if (!supabase) return true
   const queued = await db.outbox.orderBy('seq').toArray()
   if (!queued.length) return true
+  const uploaded: { table: string; row: Record<string, unknown> }[] = []
 
   for (const table of PUSH_TABLES) {
     const mine = queued.filter((q) => q.table === table)
@@ -82,13 +84,15 @@ async function push(): Promise<boolean> {
         // Rejected by the server (permission or invalid data): keep a record and
         // move on, so one bad row never blocks everything else.
         await db.failed.bulkAdd([...chunkIds].map((rowId) => ({ table, rowId, error: error!.message, at: new Date().toISOString() })))
-      }
+      } else uploaded.push(...chunk.map((row) => ({ table, row })))
       await db.outbox.bulkDelete(seqs)
     }
   }
   // Rows queued for tables this phone does not upload.
   const leftovers = await db.outbox.where('table').noneOf(PUSH_TABLES).primaryKeys()
   await db.outbox.bulkDelete(leftovers as number[])
+  // Tell the rest of the team about new entries (after every table is up, so a load arrives with its lines).
+  if (uploaded.length) void announce(uploaded)
   return true
 }
 

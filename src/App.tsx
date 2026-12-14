@@ -4,7 +4,9 @@ import { Shell } from './components/Shell'
 import { BooksProvider } from './lib/data'
 import { I18nProvider } from './lib/i18n'
 import { SessionProvider, useSession } from './lib/session'
-import { NoAccess, SetupOwner, SignIn, Splash } from './screens/Auth'
+import { Frame, NoAccess, SetupOwner, SignIn, Splash } from './screens/Auth'
+import { InviteForm, Join, JoinWhileSignedIn } from './screens/Invites'
+import { Activity } from './screens/Activity'
 import { Home } from './screens/Home'
 import { InwardDetail, InwardForm, InwardList, SortLoad } from './screens/Inward'
 import { MaterialForm, Materials, MemberForm, More, RateForm, Rates, Settings, Team } from './screens/Manage'
@@ -27,7 +29,13 @@ export function App() {
 function Gate() {
   const { status } = useSession()
   if (status === 'loading') return <Splash />
-  if (status === 'signedOut') return <SignIn />
+  if (status === 'signedOut')
+    return (
+      <Routes>
+        <Route path="join/:token" element={<Join frame={Frame} />} />
+        <Route path="*" element={<SignIn />} />
+      </Routes>
+    )
   if (status === 'needsOwner') return <SetupOwner />
   if (status === 'noAccess') return <NoAccess />
   return <AppRoutes />
@@ -65,6 +73,7 @@ function AppRoutes() {
             }
           />
           <Route path="more" element={<More />} />
+          <Route path="activity" element={<Activity />} />
           <Route path="parties" element={<Parties />} />
           <Route path="parties/new" element={<PartyForm />} />
           <Route
@@ -125,6 +134,15 @@ function AppRoutes() {
               </Only>
             }
           />
+          <Route
+            path="team/invite"
+            element={
+              <Only when={canManageTeam}>
+                <InviteForm />
+              </Only>
+            }
+          />
+          <Route path="join/:token" element={<JoinWhileSignedIn />} />
           <Route
             path="team/new"
             element={

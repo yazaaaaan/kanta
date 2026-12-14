@@ -58,3 +58,14 @@ export function parseNum(s: string): number | null {
   const v = Number(String(s).replace(/,/g, '').trim())
   return s.trim() === '' || Number.isNaN(v) ? null : v
 }
+
+/** "just now", "5 min ago", "3 h ago", then the date. For the activity list. */
+export function timeAgo(iso: string, lang: Lang = 'en') {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000)
+  const rtf = new Intl.RelativeTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { numeric: 'auto', style: 'short' })
+  if (s < 60) return rtf.format(0, 'second')
+  if (s < 3600) return rtf.format(-Math.floor(s / 60), 'minute')
+  if (s < 86400) return rtf.format(-Math.floor(s / 3600), 'hour')
+  if (s < 7 * 86400) return rtf.format(-Math.floor(s / 86400), 'day')
+  return new Date(iso).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' })
+}

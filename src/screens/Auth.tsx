@@ -1,17 +1,15 @@
+import { Logo } from '@/components/Logo'
 import { useState, type ReactNode } from 'react'
 import { Button, Field, Input } from '@/components/ui'
 import { useT } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
 
-function Frame({ children }: { children: ReactNode }) {
-  const { t, lang, setLang } = useT()
+export function Frame({ children }: { children: ReactNode }) {
+  const { lang, setLang } = useT()
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-sm flex-col px-5 pb-10 safe-top">
       <div className="flex items-center justify-between pt-5">
-        <span className="font-display text-lg font-extrabold tracking-tight">
-          {t('appName')}
-          <span className="text-brand">.</span>
-        </span>
+        <Logo />
         <button type="button" className="rounded-full border border-line px-3 py-1.5 text-sm" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>
           {lang === 'en' ? 'हिंदी' : 'English'}
         </button>

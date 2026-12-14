@@ -1,4 +1,4 @@
-import { Boxes, ChevronRight, Contact, Download, RefreshCw, Settings as Cog, Tag, Users } from 'lucide-react'
+import { Bell, Boxes, ChevronRight, Contact, Download, RefreshCw, Settings as Cog, Tag, Users } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button, ButtonLink, Card, Chip, Empty, Field, Input, List, NumInput, Page, Row, Section, Segmented, StickyActions, cx } from '@/components/ui'
@@ -12,7 +12,8 @@ import { useSession } from '@/lib/session'
 import { cloudEnabled, supabase } from '@/lib/supabase'
 import { resetPull, syncNow, useSyncStatus } from '@/lib/sync'
 import { addCommonMaterials } from './Stock'
-import { InstallGuide, PasswordSection } from './SettingsParts'
+import { AppearanceSection, InstallGuide, NotificationsSection, PasswordSection } from './SettingsParts'
+import { PendingInvites } from './Invites'
 
 const live = <T extends { deleted_at: string | null }>(xs: T[]) => xs.filter((x) => !x.deleted_at)
 
@@ -21,6 +22,7 @@ export function More() {
   const { t } = useT()
   const { me, canSeeMoney, isManager, canManageTeam } = useSession()
   const items: { to: string; icon: typeof Tag; label: Key; show: boolean }[] = [
+    { to: '/activity', icon: Bell, label: 'activity', show: true },
     { to: '/parties', icon: Contact, label: 'parties', show: true },
     { to: '/rates', icon: Tag, label: 'rates', show: canSeeMoney },
     { to: '/materials', icon: Boxes, label: 'materials', show: isManager },
@@ -309,7 +311,7 @@ export function Team() {
     (a, c) => ROLES.indexOf(a.role) - ROLES.indexOf(c.role) || (a.id === founder ? -1 : c.id === founder ? 1 : a.display_name.localeCompare(c.display_name)),
   )
   return (
-    <Page title={t('team')} back="/more" action={<ButtonLink to="/team/new">{t('addMember')}</ButtonLink>}>
+    <Page title={t('team')} back="/more" action={<ButtonLink to="/team/invite">{t('inviteSomeone')}</ButtonLink>}>
       <div className="mt-2">
         <List>
           {people.map((p) => (
@@ -326,6 +328,13 @@ export function Team() {
           ))}
         </List>
       </div>
+      <PendingInvites />
+      <p className="mt-3 px-1 text-sm text-steel">
+        {t('orAddDirectly')}{' '}
+        <Link to="/team/new" className="font-semibold text-brand">
+          {t('addMember')}
+        </Link>
+      </p>
       <Section title={t('role')}>
         <Card className="divide-y divide-line text-sm">
           {ROLES.map((r) => (
@@ -480,6 +489,8 @@ export function Settings() {
         />
       </Section>
 
+      <AppearanceSection />
+
       {!cloudEnabled && (
         <Section title={t('yourName')}>
           <div className="flex gap-2">
@@ -521,6 +532,8 @@ export function Settings() {
           </Card>
         </Section>
       )}
+
+      {cloudEnabled && <NotificationsSection />}
 
       <InstallGuide />
 

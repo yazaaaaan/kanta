@@ -8,6 +8,7 @@
 //     switched off by a co-owner.
 
 import { createClient } from '@supabase/supabase-js'
+import { SUPABASE_URL } from '../lib/config'
 
 const USERNAME_DOMAIN = 'kanta.local'
 
@@ -22,7 +23,7 @@ const json = (status: number, data: unknown) => new Response(JSON.stringify(data
 export default async (req: Request) => {
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
 
-  const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL
+  const url = SUPABASE_URL
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !serviceKey) return json(500, { error: 'Server is not configured (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).' })
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })

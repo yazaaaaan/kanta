@@ -11,6 +11,8 @@
   VITE_SUPABASE_URL = "https://boqhequfrbgpggzqzggz.supabase.co"
   VITE_SUPABASE_ANON_KEY = "sb_publishable_huhIAty_bmEdxxynF2LIWQ_QDvNrogw"
   SUPABASE_URL = "https://boqhequfrbgpggzqzggz.supabase.co"
+  # Public half of the notification key pair; VAPID_PRIVATE_KEY lives in Netlify's settings.
+  VITE_VAPID_PUBLIC_KEY = "BC7y-N1erSCI_yYVxgC_-SxW9kyQiIdjz3QghoARfG-RToqd5DU4WPOx5zgSAHpSEEjZljAo0E8TXW3ee-l1agw"
 
 [[redirects]]
   from = "/*"

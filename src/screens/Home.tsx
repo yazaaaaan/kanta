@@ -1,9 +1,10 @@
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ChevronRight } from 'lucide-react'
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Bell, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { ButtonLink, Card, Dot, Empty, List, Row, Section } from '@/components/ui'
 import { SyncPill } from '@/components/Shell'
 import { Logo } from '@/components/Logo'
 import { useRollingNumber } from '@/lib/motion'
+import { useUnseen } from '@/lib/activity'
 import { loadVendorValue, netKg } from '@/lib/calc'
 import { materialName, useBooks } from '@/lib/data'
 import * as f from '@/lib/format'
@@ -66,7 +67,10 @@ export function Home() {
     <div className="mx-auto w-full max-w-xl px-4 pb-36">
       <header className="flex items-center justify-between pt-5 safe-top">
         <Logo />
-        <SyncPill />
+        <div className="flex items-center gap-1">
+          <SyncPill />
+          <ActivityBell />
+        </div>
       </header>
 
       <div className="enter">
@@ -78,25 +82,25 @@ export function Home() {
         {/* The readout: how much is in the godown right now. */}
         <Link
           to="/stock"
-          className="relative mt-4 block overflow-hidden rounded-3xl bg-ink p-5 text-paper transition-transform duration-150 active:scale-[0.99]"
+          className="relative mt-4 block overflow-hidden rounded-3xl bg-panel p-5 text-on-panel transition-transform duration-150 active:scale-[0.99]"
         >
-          <p className="text-xs font-medium uppercase tracking-[0.12em] text-paper/60">{t('inGodown')}</p>
+          <p className="text-xs font-medium uppercase tracking-[0.12em] text-on-panel/60">{t('inGodown')}</p>
           <p className="mt-2 font-display text-[3.25rem] font-extrabold leading-none tracking-tight num">
             {f.tons(shownKg, lang)}
             <span className="ml-1.5 text-2xl font-semibold text-brass">t</span>
           </p>
           <div className="mt-4 flex items-end justify-between gap-4 text-sm">
             {canSeeMoney ? (
-              <span className="text-paper/70">
-                {t('value')} <span className="num font-semibold text-paper">{stockValue == null ? t('noRate') : f.inr(stockValue, lang)}</span>
+              <span className="text-on-panel/70">
+                {t('value')} <span className="num font-semibold text-on-panel">{stockValue == null ? t('noRate') : f.inr(stockValue, lang)}</span>
               </span>
             ) : (
-              <span className="text-paper/70">
+              <span className="text-on-panel/70">
                 {b.materials.length} {t('materials').toLowerCase()}
               </span>
             )}
             {b.ledger.toSort.loads.length > 0 && (
-              <span className="rounded-full bg-brass px-2.5 py-1 text-xs font-semibold text-ink num">
+              <span className="rounded-full bg-brass px-2.5 py-1 text-xs font-semibold text-on-accent num">
                 {t('toSort')}: {f.weight(b.ledger.toSort.kg, lang)}
               </span>
             )}
@@ -184,5 +188,24 @@ function Money({ label, value, tone }: { label: string; value: string; tone?: 'i
       <p className="text-xs text-steel">{label}</p>
       <p className={`mt-1 truncate font-semibold num ${tone === 'in' ? 'text-in' : tone === 'loss' ? 'text-loss' : ''}`}>{value}</p>
     </div>
+  )
+}
+
+/** Bell with the number of entries other people added that I have not seen. */
+function ActivityBell() {
+  const { t } = useT()
+  const unseen = useUnseen().length
+  return (
+    <Link to="/activity" aria-label={t('openActivity')} className="relative flex size-10 items-center justify-center rounded-full active:bg-well">
+      <Bell className="size-5" />
+      {unseen > 0 && (
+        <span
+          key={unseen}
+          className="enter absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-loss px-1 text-[11px] font-bold leading-none text-on-accent num"
+        >
+          {unseen > 99 ? '99+' : unseen}
+        </span>
+      )}
+    </Link>
   )
 }

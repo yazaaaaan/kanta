@@ -8,6 +8,8 @@ export interface Base {
   created_at: string
   updated_at: string
   deleted_at: string | null
+  /** Set by the server on insert; missing on rows this phone has not uploaded yet. */
+  created_by?: string | null
 }
 
 export interface Profile extends Base {

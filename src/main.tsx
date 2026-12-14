@@ -6,6 +6,9 @@ import { registerSW } from 'virtual:pwa-register'
 import { App } from './App'
 import './lib/install' // listen for the browser's install offer from the first moment
 import { reducedMotion } from './lib/motion'
+import { applyTheme, setStatusBar } from './lib/theme'
+
+applyTheme()
 
 registerSW({ immediate: true })
 
@@ -23,7 +26,7 @@ function hideSplash() {
   const out = () => {
     if (done) return
     done = true
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#f1f4f7')
+    setStatusBar()
     el.classList.add('out')
     const remove = () => el.remove()
     el.addEventListener('transitionend', remove, { once: true })

@@ -1,9 +1,12 @@
-import { Check, Download, Monitor, Smartphone } from 'lucide-react'
+import { BellOff, BellRing, Check, Download, Monitor, Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Button, Card, Field, Input, Section, cx } from '@/components/ui'
+import { Button, Card, Field, Input, Section, Segmented, cx } from '@/components/ui'
+import * as f from '@/lib/format'
 import { useT, type Key } from '@/lib/i18n'
 import { isInstalled, platform, promptInstall, useCanInstall, type Platform } from '@/lib/install'
+import { currentSubscription, disablePush, enablePush, myDevices, pushSupported, type Device } from '@/lib/push'
 import { supabase } from '@/lib/supabase'
+import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme'
 
 /* ── Install the app ────────────────────────────────────────────────────── */
 const STEPS: Record<Platform, { title: Key; steps: Key[] }> = {
@@ -162,6 +165,111 @@ export function PasswordSection() {
           </p>
         )}
       </Card>
+    </Section>
+  )
+}
+
+/* ── Notifications ──────────────────────────────────────────────────────── */
+export function NotificationsSection() {
+  const { t, lang } = useT()
+  const supported = pushSupported()
+  const [here, setHere] = useState<string | null>(null) // this device's endpoint when on
+  const [devices, setDevices] = useState<Device[]>([])
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+
+  const refresh = async () => {
+    setHere((await currentSubscription())?.endpoint ?? null)
+    setDevices(await myDevices())
+  }
+  useEffect(() => {
+    void refresh()
+  }, [])
+
+  const on = here != null && typeof Notification !== 'undefined' && Notification.permission === 'granted'
+  const iosNotInstalled = platform() === 'ios' && !isInstalled()
+
+  return (
+    <Section title={t('notifTitle')}>
+      <Card className="p-4">
+        <p className="text-sm text-steel">{t('notifIntro')}</p>
+
+        {!supported || iosNotInstalled ? (
+          <p className="mt-3 text-sm">{t(iosNotInstalled ? 'notifIosHint' : 'notifUnsupported')}</p>
+        ) : (
+          <>
+            <p className={cx('mt-3 flex items-center gap-2 font-medium', on ? 'text-in' : 'text-ink')}>
+              {on ? <BellRing className="size-5" /> : <BellOff className="size-5 text-steel" />}
+              {t(on ? 'notifOnHere' : 'notifOffHere')}
+            </p>
+            <Button
+              block
+              variant={on ? 'secondary' : 'primary'}
+              className="mt-3"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                setMsg(null)
+                if (on) await disablePush()
+                else {
+                  const err = await enablePush()
+                  if (err) setMsg(err === 'denied' ? t('notifDenied') : err === 'unsupported' ? t('notifUnsupported') : err)
+                }
+                await refresh()
+                setBusy(false)
+              }}
+            >
+              {t(on ? 'notifTurnOff' : 'notifTurnOn')}
+            </Button>
+            {msg && <p className="enter mt-2 text-sm text-loss">{msg}</p>}
+          </>
+        )}
+        <p className="mt-3 text-xs text-steel">{t('notifMoneyNote')}</p>
+      </Card>
+
+      {devices.length > 0 && (
+        <>
+          <p className="mb-2 mt-4 px-1 text-sm font-medium">{t('notifDevices')}</p>
+          <Card className="divide-y divide-line">
+            {devices.map((d) => (
+              <div key={d.endpoint} className="flex items-center gap-3 px-4 py-3">
+                {/Windows|Mac|computer/.test(d.device ?? '') ? <Monitor className="size-5 text-steel" /> : <Smartphone className="size-5 text-steel" />}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">
+                    {d.device ?? '—'}
+                    {d.endpoint === here && (
+                      <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-deep">{t('thisDevice')}</span>
+                    )}
+                  </p>
+                  <p className="text-sm text-steel">
+                    {t('lastActive')} {f.timeAgo(d.last_seen_at, lang)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </Card>
+        </>
+      )}
+    </Section>
+  )
+}
+
+/* ── Appearance ─────────────────────────────────────────────────────────── */
+export function AppearanceSection() {
+  const { t } = useT()
+  const choice = useThemeChoice()
+  return (
+    <Section title={t('appearance')}>
+      <Segmented<ThemeChoice>
+        value={choice}
+        onChange={setThemeChoice}
+        options={[
+          { value: 'system', label: t('themeSystem') },
+          { value: 'light', label: t('themeLight') },
+          { value: 'dark', label: t('themeDark') },
+        ]}
+      />
+      <p className="mt-2 px-1 text-sm text-steel">{t('appearanceHint')}</p>
     </Section>
   )
 }

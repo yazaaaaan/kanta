@@ -51,10 +51,10 @@ export function Stock() {
   return (
     <Page title={t('stockTitle')}>
       {/* Weighbridge readout */}
-      <div className="mt-2 rounded-3xl bg-ink p-5 text-paper">
+      <div className="mt-2 rounded-3xl bg-panel p-5 text-on-panel">
         <div className="flex items-start justify-between">
-          <p className="text-xs font-medium uppercase tracking-[0.12em] text-paper/60">{t('totalStock')}</p>
-          {canSeeMoney && <p className="text-sm text-paper/70 num">{value == null ? t('noRate') : f.inr(value, lang)}</p>}
+          <p className="text-xs font-medium uppercase tracking-[0.12em] text-on-panel/60">{t('totalStock')}</p>
+          {canSeeMoney && <p className="text-sm text-on-panel/70 num">{value == null ? t('noRate') : f.inr(value, lang)}</p>}
         </div>
         <p className="mt-2 font-display text-6xl font-extrabold leading-none tracking-tight num">
           {f.tons(total, lang)}

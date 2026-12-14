@@ -6,3 +6,5 @@ dev-dist
 .env.local
 *.log
 *.tsbuildinfo
+.vapid-private-key.txt
+.vapid-public.txt

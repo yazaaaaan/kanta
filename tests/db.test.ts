@@ -45,6 +45,8 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/0002_grants.sql', 'utf8'))
   await db.exec(readFileSync('supabase/migrations/0003_owners.sql', 'utf8'))
   await db.exec(readFileSync('supabase/migrations/0004_staff_add_material.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/0005_push.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/0006_invites.sql', 'utf8'))
   await db.exec(`
     insert into auth.users values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}'), ('${COOWNER}');
   `)
@@ -101,6 +103,25 @@ describe('roles', () => {
   it('lets only managers edit materials', async () => {
     expect(await as(STAFF, `update materials set name = 'X' returning id`)).toHaveLength(0)
     expect(await as(ADMIN, `update materials set low_stock_kg = 500 returning id`)).toHaveLength(1)
+  })
+
+  it("keeps each person's notification devices private", async () => {
+    await as(STAFF, `insert into push_subscriptions (endpoint, p256dh, auth, device) values ('https://push.example/staff', 'k', 'a', 'Android')`)
+    await as(OWNER, `insert into push_subscriptions (endpoint, p256dh, auth, device) values ('https://push.example/owner', 'k', 'a', 'iPhone')`)
+    expect(await as(STAFF, 'select endpoint from push_subscriptions')).toEqual([{ endpoint: 'https://push.example/staff' }])
+    expect(await as(STAFF, `delete from push_subscriptions where endpoint = 'https://push.example/owner' returning endpoint`)).toHaveLength(0)
+    await expect(
+      as(STAFF, `insert into push_subscriptions (endpoint, user_id, p256dh, auth) values ('https://push.example/fake', '${OWNER}', 'k', 'a')`),
+    ).rejects.toThrow(/row-level security/)
+    await expect(as(OUTSIDER, `insert into push_subscriptions (endpoint, p256dh, auth) values ('https://push.example/x', 'k', 'a')`)).rejects.toThrow(
+      /row-level security/,
+    )
+  })
+
+  it('hides invite links from every phone, owners included', async () => {
+    await server(`insert into invites (token_hash, role, created_by) values ('abc', 'admin', '${OWNER}')`)
+    await expect(as(OWNER, 'select * from invites')).rejects.toThrow(/permission denied/)
+    await expect(as(STAFF, `insert into invites (token_hash, role, created_by) values ('x', 'owner', '${STAFF}')`)).rejects.toThrow(/permission denied/)
   })
 
   it('lets staff add a new material at the gate', async () => {

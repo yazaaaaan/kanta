@@ -5,6 +5,9 @@ import { useT, type Key } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
 import { useSyncStatus } from '@/lib/sync'
 import { reducedMotion } from '@/lib/motion'
+import { touchPush } from '@/lib/push'
+import { cloudEnabled } from '@/lib/supabase'
+import { ActivityToast } from './ActivityToast'
 import { cx } from './ui'
 
 const TABS: { to: string; label: Key; icon: typeof Home; end?: boolean }[] = [
@@ -46,12 +49,17 @@ export function Shell() {
     return () => cancelAnimationFrame(id)
   }, [])
   const form = isForm(loc.pathname)
+  // Refresh this device's alert subscription once per app start (browsers can rotate it).
+  useEffect(() => {
+    if (cloudEnabled) void touchPush()
+  }, [])
   // The + button lives on the five main tabs only, so it never covers a detail screen's figures.
   const isTab = TABS.some((tab) => tab.to === loc.pathname)
 
   return (
     <div className="min-h-dvh">
       <Outlet />
+      <ActivityToast />
 
       {!form && (
         <>
@@ -63,7 +71,7 @@ export function Shell() {
                 setClosing(false)
                 setOpen(true)
               }}
-              className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-[max(1rem,calc(50vw-17rem))] z-30 flex size-14 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_10px_24px_-8px_color-mix(in_oklab,var(--color-brand)_60%,transparent)] transition-transform active:scale-95 motion-reduce:transition-none"
+              className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-[max(1rem,calc(50vw-17rem))] z-30 flex size-14 items-center justify-center rounded-2xl bg-brand text-on-accent shadow-[0_10px_24px_-8px_color-mix(in_oklab,var(--color-brand)_60%,transparent)] transition-transform active:scale-95 motion-reduce:transition-none"
             >
               <Plus className="size-7" strokeWidth={2.25} />
             </button>
