@@ -12,7 +12,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createHash, randomBytes } from 'node:crypto'
 import { SITE_URL, SUPABASE_URL } from '../lib/config.js'
-import { approverEmail, esc, mailHtml, mailReady, sendMail } from '../lib/mail.js'
+import { approverEmail, approverEmails, esc, mailHtml, mailReady, sendMail } from '../lib/mail.js'
 
 const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
@@ -141,7 +141,12 @@ export default async (req: Request) => {
   const { data: caller } = bearer ? await admin.auth.getUser(bearer) : { data: { user: null } }
   if (!caller.user) return json(401, { error: 'Not signed in' })
   const callerEmail = (caller.user.email ?? '').toLowerCase()
-  const isPlatform = !!approverEmail() && callerEmail === approverEmail() && !!caller.user.email_confirmed_at
+  const approvers = approverEmails()
+  const isPlatform = approvers.includes(callerEmail) && !!caller.user.email_confirmed_at
+  if (!isPlatform)
+    console.log(
+      `platform check: approvers set=${approvers.length} (${approvers.map((e) => e.replace(/^(.{2}).*(@.*)$/, '$1…$2')).join(', ')}), caller=${callerEmail.replace(/^(.{2}).*(@.*)$/, '$1…$2')}, confirmed=${!!caller.user.email_confirmed_at}, gmailUser=${!!process.env.GMAIL_USER}`,
+    )
 
   let body: { action?: string; id?: string; email?: string }
   try {

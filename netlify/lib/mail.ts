@@ -4,8 +4,15 @@ import { createTransport } from 'nodemailer'
 
 export const mailReady = () => !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)
 
-/** Who approves new businesses. Defaults to the Gmail account that sends the mail. */
-export const approverEmail = () => (process.env.APPROVER_EMAIL || process.env.GMAIL_USER || '').trim().toLowerCase()
+const clean = (s: string) => s.replace(/["'<>\s]/g, '').toLowerCase()
+
+/** Who approves new businesses (APPROVER_EMAIL, one or more, comma-separated). Defaults to the Gmail account that sends the mail. */
+export const approverEmails = () =>
+  (process.env.APPROVER_EMAIL || process.env.GMAIL_USER || '')
+    .split(/[,;]/)
+    .map(clean)
+    .filter((e) => e.includes('@'))
+export const approverEmail = () => approverEmails()[0] ?? ''
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
