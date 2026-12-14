@@ -41,7 +41,8 @@ export function Stock() {
   const b = useBooks()
   const rows = b.materials
     .map((m) => ({ m, s: b.ledger.stock.get(m.id)! }))
-    .filter((r) => r.s && (r.m.active || r.s.stockKg !== 0))
+    // Only what is actually in the godown; set-up materials with nothing in stock stay out of the list.
+    .filter((r) => r.s && r.s.stockKg !== 0)
     .sort((a, c) => c.s.stockKg - a.s.stockKg)
   const total = rows.reduce((a, r) => a + Math.max(0, r.s.stockKg), 0)
   const held = rows.filter((r) => r.s.stockKg > 0)
@@ -82,7 +83,19 @@ export function Stock() {
 
       {rows.length === 0 ? (
         <div className="mt-6">
-          <Empty title={t('noMaterials')} action={isManager ? <Button onClick={addCommonMaterials}>{t('addCommonMaterials')}</Button> : undefined} />
+          <Empty
+            title={t('noStockYet')}
+            hint={t('noStockInGodownHint')}
+            action={
+              isManager ? (
+                <ButtonLink to="/stock/add">
+                  <PackagePlus className="size-4" /> {t('addStock')}
+                </ButtonLink>
+              ) : (
+                <ButtonLink to="/inward/new">{t('newInward')}</ButtonLink>
+              )
+            }
+          />
         </div>
       ) : (
         <Section title={t('materials')}>
