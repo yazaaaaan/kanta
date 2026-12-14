@@ -1,0 +1,116 @@
+// Runs the real migration in an in-memory Postgres (PGlite) with a stand-in for
+// Supabase's auth schema, then checks who can see and change what.
+import { PGlite } from '@electric-sql/pglite'
+import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+const OWNER = '00000000-0000-0000-0000-00000000000a'
+const ADMIN = '00000000-0000-0000-0000-00000000000b'
+const STAFF = '00000000-0000-0000-0000-00000000000c'
+const OUTSIDER = '00000000-0000-0000-0000-00000000000d'
+
+let db: PGlite
+
+async function as<T = Record<string, unknown>>(user: string | null, sql: string, params: unknown[] = []) {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${user ?? ''}', false);`)
+  await db.exec('set role authenticated')
+  try {
+    return (await db.query<T>(sql, params)).rows
+  } finally {
+    await db.exec('reset role')
+  }
+}
+
+beforeAll(async () => {
+  db = new PGlite()
+  await db.exec(`
+    create role authenticated;
+    create schema auth;
+    create table auth.users (id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    grant usage on schema auth to authenticated;
+    grant execute on function auth.uid() to authenticated;
+  `)
+  await db.exec(readFileSync('supabase/migrations/0001_init.sql', 'utf8'))
+  await db.exec(`
+    grant usage on schema public to authenticated;
+    grant select, insert, update, delete on all tables in schema public to authenticated;
+    insert into auth.users values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}');
+  `)
+  // First sign-in claims ownership; a second claim does not.
+  expect((await as<{ claim_ownership: string }>(OWNER, `select claim_ownership('Yazan')`))[0]!.claim_ownership).toBe('owner')
+  expect((await as<{ claim_ownership: string }>(OUTSIDER, `select claim_ownership('Intruder')`))[0]!.claim_ownership).toBe('none')
+  await as(
+    OWNER,
+    `insert into profiles (id, display_name, username, role) values
+    ('${ADMIN}', 'Manager', 'manager', 'admin'), ('${STAFF}', 'Munshi', 'munshi', 'staff')`,
+  )
+  await as(OWNER, `insert into materials (id, name) values ('10000000-0000-0000-0000-000000000001', 'Iron')`)
+  await as(STAFF, `insert into parties (id, kind, name) values ('20000000-0000-0000-0000-000000000001', 'vendor', 'Ramesh')`)
+  await as(
+    STAFF,
+    `insert into loads (id, date, party_id, gross_kg, tare_kg, kind)
+    values ('30000000-0000-0000-0000-000000000001', '2026-12-01', '20000000-0000-0000-0000-000000000001', 5000, 1000, 'sorted')`,
+  )
+  await as(
+    STAFF,
+    `insert into load_lines (id, load_id, material_id, weight_kg)
+    values ('40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 4000)`,
+  )
+  await as(ADMIN, `insert into load_line_prices (load_line_id, rate_per_kg) values ('40000000-0000-0000-0000-000000000001', 32)`)
+  await as(OWNER, `insert into payments (party_id, date, direction, amount) values ('20000000-0000-0000-0000-000000000001', '2026-12-02', 'paid', 50000)`)
+})
+
+describe('roles', () => {
+  it('lets staff record and read weights', async () => {
+    expect(await as(STAFF, 'select weight_kg from load_lines')).toHaveLength(1)
+    expect(await as(STAFF, 'select id from loads')).toHaveLength(1)
+  })
+
+  it('hides every money table from staff', async () => {
+    for (const t of ['load_prices', 'load_line_prices', 'sale_line_prices', 'payments', 'party_openings', 'rates', 'stock_adjustments']) {
+      expect(await as(STAFF, `select * from ${t}`), t).toHaveLength(0)
+    }
+  })
+
+  it('stops staff from writing rates', async () => {
+    await expect(
+      as(STAFF, `insert into rates (material_id, date, buy_rate) values ('10000000-0000-0000-0000-000000000001', '2026-12-01', 30)`),
+    ).rejects.toThrow(/row-level security/)
+  })
+
+  it('lets administrators see money but not change the team', async () => {
+    expect(await as(ADMIN, 'select * from payments')).toHaveLength(1)
+    expect(await as(ADMIN, 'select * from load_line_prices')).toHaveLength(1)
+    await expect(as(ADMIN, `insert into profiles (id, display_name, role) values ('${OUTSIDER}', 'New', 'staff')`)).rejects.toThrow(/row-level security/)
+    const changed = await as(ADMIN, `update profiles set role = 'owner' where id = '${ADMIN}' returning id`)
+    expect(changed).toHaveLength(0)
+  })
+
+  it('lets only managers edit materials', async () => {
+    expect(await as(STAFF, `update materials set name = 'X' returning id`)).toHaveLength(0)
+    expect(await as(ADMIN, `update materials set low_stock_kg = 500 returning id`)).toHaveLength(1)
+  })
+
+  it('shows nothing to someone who is not a member', async () => {
+    expect(await as(OUTSIDER, 'select * from loads')).toHaveLength(0)
+    expect(await as(OUTSIDER, 'select * from profiles')).toHaveLength(0)
+  })
+
+  it('stamps updated_at on the server for sync', async () => {
+    const [before] = await as<{ updated_at: string }>(STAFF, `select updated_at from loads`)
+    await new Promise((r) => setTimeout(r, 10))
+    const [after] = await as<{ updated_at: string }>(STAFF, `update loads set vehicle_no = 'MH12AB1234' returning updated_at`)
+    expect(new Date(after!.updated_at).getTime()).toBeGreaterThan(new Date(before!.updated_at).getTime())
+  })
+
+  it('rejects impossible weights', async () => {
+    await expect(
+      as(
+        STAFF,
+        `insert into loads (date, party_id, gross_kg, tare_kg, kind) values ('2026-12-01', '20000000-0000-0000-0000-000000000001', 100, 500, 'sorted')`,
+      ),
+    ).rejects.toThrow(/check constraint/)
+  })
+})

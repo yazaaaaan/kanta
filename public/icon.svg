@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#1A1A17"/>
+  <!-- weighbridge: platform, two load cells, readout -->
+  <rect x="96" y="300" width="320" height="40" rx="10" fill="#F4F2EE"/>
+  <rect x="124" y="340" width="40" height="44" rx="6" fill="#F4F2EE" opacity=".55"/>
+  <rect x="348" y="340" width="40" height="44" rx="6" fill="#F4F2EE" opacity=".55"/>
+  <rect x="176" y="128" width="160" height="116" rx="18" fill="#C2410C"/>
+  <rect x="204" y="160" width="104" height="18" rx="9" fill="#F4F2EE"/>
+  <rect x="204" y="196" width="64" height="18" rx="9" fill="#F4F2EE" opacity=".7"/>
+  <rect x="246" y="244" width="20" height="56" fill="#C2410C"/>
+</svg>

@@ -1,0 +1,178 @@
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ChevronRight } from 'lucide-react'
+import { Link } from 'react-router'
+import { ButtonLink, Card, Dot, Empty, List, Row, Section } from '@/components/ui'
+import { SyncPill } from '@/components/Shell'
+import { loadVendorValue, netKg } from '@/lib/calc'
+import { materialName, useBooks } from '@/lib/data'
+import * as f from '@/lib/format'
+import { useT } from '@/lib/i18n'
+import { useSession } from '@/lib/session'
+
+export function Home() {
+  const { t, lang } = useT()
+  const { me, canSeeMoney } = useSession()
+  const b = useBooks()
+  const day = f.today()
+  const month = f.monthKey(day)
+  const loads = b.data.loads.filter((l) => !l.deleted_at)
+  const sales = b.data.sales.filter((s) => !s.deleted_at)
+
+  const stockKg = [...b.ledger.stock.values()].reduce((a, s) => a + Math.max(0, s.stockKg), 0)
+  const stockValue = [...b.ledger.stock.values()].reduce((a, s) => a + (s.value ?? 0), 0)
+  const inToday = loads.filter((l) => l.date === day).reduce((a, l) => a + netKg(l), 0)
+  const saleIdsToday = new Set(sales.filter((s) => s.date === day).map((s) => s.id))
+  const outToday = b.data.sale_lines.filter((l) => !l.deleted_at && saleIdsToday.has(l.sale_id)).reduce((a, l) => a + Number(l.weight_kg), 0)
+
+  const monthSales = [...b.ledger.saleLines.values()].filter((s) => f.monthKey(s.date) === month)
+  const salesMonth = monthSales.reduce((a, s) => a + (s.value ?? 0), 0)
+  const profitMonth = monthSales.reduce((a, s) => a + (s.profit ?? 0), 0)
+  const purchasesMonth = loads.filter((l) => f.monthKey(l.date) === month).reduce((a, l) => a + (loadVendorValue(l, b.data) ?? 0), 0)
+
+  const low = b.materials.filter((m) => b.ledger.stock.get(m.id)?.low)
+  const unpriced = b.ledger.unpricedInwardLines + b.ledger.unpricedSaleLines
+
+  const recent = [
+    ...loads.map((l) => ({
+      kind: 'in' as const,
+      id: l.id,
+      date: l.date,
+      at: l.created_at,
+      party: l.party_id,
+      kg: netKg(l),
+      mixed: l.kind === 'mixed' && !l.sorted_at,
+    })),
+    ...sales.map((s) => ({
+      kind: 'out' as const,
+      id: s.id,
+      date: s.date,
+      at: s.created_at,
+      party: s.party_id,
+      kg: b.data.sale_lines.filter((l) => l.sale_id === s.id && !l.deleted_at).reduce((a, l) => a + Number(l.weight_kg), 0),
+      mixed: false,
+    })),
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at))
+    .slice(0, 6)
+
+  const hour = new Date().getHours()
+  const greet = t(hour < 12 ? 'goodMorning' : hour < 17 ? 'goodAfternoon' : 'goodEvening')
+
+  return (
+    <div className="mx-auto w-full max-w-xl px-4 pb-36">
+      <header className="flex items-center justify-between pt-5 safe-top">
+        <span className="font-display text-lg font-extrabold tracking-tight">
+          {t('appName')}
+          <span className="text-rust">.</span>
+        </span>
+        <SyncPill />
+      </header>
+
+      <p className="mt-6 text-steel">
+        {greet}, {me?.name.split(' ')[0]}
+      </p>
+      <p className="text-sm text-steel">{f.dateLong(day, lang)}</p>
+
+      {/* The readout: how much is in the godown right now. */}
+      <Link to="/stock" className="mt-4 block rounded-3xl bg-ink p-5 text-paper active:opacity-95">
+        <p className="text-xs font-medium uppercase tracking-[0.12em] text-paper/60">{t('inGodown')}</p>
+        <p className="mt-2 font-display text-[3.25rem] font-extrabold leading-none tracking-tight num">
+          {f.tons(stockKg, lang)}
+          <span className="ml-1.5 text-2xl font-semibold text-paper/60">t</span>
+        </p>
+        <div className="mt-4 flex items-end justify-between gap-4 text-sm">
+          {canSeeMoney ? (
+            <span className="text-paper/70">
+              {t('value')} <span className="num font-semibold text-paper">{f.inr(stockValue, lang)}</span>
+            </span>
+          ) : (
+            <span className="text-paper/70">
+              {b.materials.length} {t('materials').toLowerCase()}
+            </span>
+          )}
+          {b.ledger.toSort.loads.length > 0 && (
+            <span className="rounded-full bg-rust px-2.5 py-1 text-xs font-semibold text-white num">
+              {t('toSort')}: {f.weight(b.ledger.toSort.kg, lang)}
+            </span>
+          )}
+        </div>
+      </Link>
+
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Stat label={t('inwardToday')} value={f.weight(inToday, lang)} tone="in" />
+        <Stat label={t('outwardToday')} value={f.weight(outToday, lang)} tone="out" />
+      </div>
+
+      {canSeeMoney && (
+        <Section title={t('thisMonth')}>
+          <Card className="grid grid-cols-3 divide-x divide-line">
+            <Money label={t('purchases')} value={f.inr(purchasesMonth, lang)} />
+            <Money label={t('salesWord')} value={f.inr(salesMonth, lang)} />
+            <Money label={t('profit')} value={f.inr(profitMonth, lang)} tone={profitMonth < 0 ? 'loss' : 'in'} />
+          </Card>
+        </Section>
+      )}
+
+      {canSeeMoney && unpriced > 0 && (
+        <Link to="/inward?filter=unpriced" className="mt-3 flex items-center gap-3 rounded-2xl border border-rust/25 bg-rust-soft px-4 py-3 text-rust-deep">
+          <AlertTriangle className="size-5 shrink-0" />
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="font-semibold num">{unpriced}</span> {t('needsRate').toLowerCase()}. {t('needsRateHint')}
+          </span>
+          <ChevronRight className="size-4 shrink-0" />
+        </Link>
+      )}
+
+      {low.length > 0 && (
+        <Section title={t('lowStock')}>
+          <List>
+            {low.map((m) => (
+              <Row
+                key={m.id}
+                to={`/stock/${m.id}`}
+                title={materialName(m, lang)}
+                right={<span className="text-loss">{f.weight(b.ledger.stock.get(m.id)!.stockKg, lang)}</span>}
+              />
+            ))}
+          </List>
+        </Section>
+      )}
+
+      <Section title={t('recent')}>
+        {recent.length ? (
+          <List>
+            {recent.map((r) => (
+              <Row
+                key={r.id}
+                to={r.kind === 'in' ? `/inward/${r.id}` : `/outward/${r.id}`}
+                left={<Dot tone={r.kind}>{r.kind === 'in' ? <ArrowDownToLine className="size-5" /> : <ArrowUpFromLine className="size-5" />}</Dot>}
+                title={b.partyById.get(r.party)?.name ?? '—'}
+                sub={`${f.date(r.date, lang)} · ${r.kind === 'in' ? t('inward') : t('outward')}${r.mixed ? ` · ${t('waitingSort')}` : ''}`}
+                right={f.weight(r.kg, lang)}
+              />
+            ))}
+          </List>
+        ) : (
+          <Empty title={t('nothingYet')} hint={t('firstLoadHint')} action={<ButtonLink to="/inward/new">{t('newInward')}</ButtonLink>} />
+        )}
+      </Section>
+    </div>
+  )
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone: 'in' | 'out' }) {
+  return (
+    <Card className="p-4">
+      <p className="text-sm text-steel">{label}</p>
+      <p className={`mt-1 font-display text-2xl font-bold num ${tone === 'in' ? 'text-in' : 'text-rust'}`}>{value}</p>
+    </Card>
+  )
+}
+
+function Money({ label, value, tone }: { label: string; value: string; tone?: 'in' | 'loss' }) {
+  return (
+    <div className="px-3 py-3.5">
+      <p className="text-xs text-steel">{label}</p>
+      <p className={`mt-1 truncate font-semibold num ${tone === 'in' ? 'text-in' : tone === 'loss' ? 'text-loss' : ''}`}>{value}</p>
+    </div>
+  )
+}

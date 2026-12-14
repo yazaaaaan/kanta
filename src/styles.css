@@ -1,0 +1,96 @@
+@import 'tailwindcss';
+
+@import '@fontsource/archivo/600.css';
+@import '@fontsource/archivo/700.css';
+@import '@fontsource/archivo/800.css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans-devanagari/400.css';
+@import '@fontsource/ibm-plex-sans-devanagari/500.css';
+@import '@fontsource/ibm-plex-sans-devanagari/600.css';
+
+/* Kanta: a clean ledger with a weighbridge readout.
+   paper / ink / steel neutrals, rust for the brand, green for goods coming in
+   and profit, red for loss and money owed. */
+@theme {
+  --font-display: 'Archivo', 'IBM Plex Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #f4f2ee;
+  --color-card: #fbfaf8;
+  --color-ink: #1a1a17;
+  --color-steel: #6e6a63;
+  --color-line: #e2ded6;
+  --color-well: #ebe8e2;
+  --color-rust: #c2410c;
+  --color-rust-deep: #9a3412;
+  --color-rust-soft: #f8e6dc;
+  --color-in: #15803d;
+  --color-in-soft: #e3f1e7;
+  --color-loss: #b91c1c;
+  --color-loss-soft: #f7e2e0;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+  /* Large, legible numbers everywhere a weight or amount is shown. */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-rust);
+    outline-offset: 2px;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* The weighbridge bar on the stock screen fills once, when it first shows. */
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.fill-in {
+  transform-origin: left;
+  animation: fill 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill-in {
+    animation: none;
+  }
+}
