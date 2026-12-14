@@ -8,7 +8,7 @@
 //     switched off by a co-owner.
 
 import { createClient } from '@supabase/supabase-js'
-import { SUPABASE_URL } from '../lib/config'
+import { SUPABASE_URL } from '../lib/config.js'
 
 const USERNAME_DOMAIN = 'kanta.local'
 

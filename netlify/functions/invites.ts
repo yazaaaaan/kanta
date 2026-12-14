@@ -8,7 +8,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { createHash, randomBytes } from 'node:crypto'
-import { SUPABASE_URL } from '../lib/config'
+import { SUPABASE_URL } from '../lib/config.js'
 
 type Role = 'owner' | 'admin' | 'staff'
 const USERNAME_DOMAIN = 'kanta.local'

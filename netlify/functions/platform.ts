@@ -11,8 +11,8 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createHash, randomBytes } from 'node:crypto'
-import { SITE_URL, SUPABASE_URL } from '../lib/config'
-import { approverEmail, esc, mailHtml, mailReady, sendMail } from '../lib/mail'
+import { SITE_URL, SUPABASE_URL } from '../lib/config.js'
+import { approverEmail, esc, mailHtml, mailReady, sendMail } from '../lib/mail.js'
 
 const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')

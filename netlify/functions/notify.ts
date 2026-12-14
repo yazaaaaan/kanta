@@ -7,7 +7,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import * as webpush from 'web-push'
-import { SITE_URL, SUPABASE_URL, VAPID_PUBLIC_KEY } from '../lib/config'
+import { SITE_URL, SUPABASE_URL, VAPID_PUBLIC_KEY } from '../lib/config.js'
 
 type Table = 'loads' | 'sales' | 'payments' | 'rates' | 'materials' | 'parties'
 const TABLES: Table[] = ['loads', 'sales', 'payments', 'rates', 'materials', 'parties']

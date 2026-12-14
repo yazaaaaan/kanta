@@ -74,7 +74,7 @@ export function InstallGuide() {
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-deep num">
                     {i + 1}
                   </span>
-                  <span className="text-sm leading-6">{t(k)}</span>
+                  <span className="text-sm leading-6">{t(k).replace('{site}', location.host)}</span>
                 </li>
               ))}
             </ol>
