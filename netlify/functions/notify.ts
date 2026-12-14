@@ -6,7 +6,7 @@
 // staff never see money. Devices that have unsubscribed (404/410) are removed.
 
 import { createClient } from '@supabase/supabase-js'
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 import { SITE_URL, SUPABASE_URL, VAPID_PUBLIC_KEY } from '../lib/config'
 
 type Table = 'loads' | 'sales' | 'payments' | 'rates' | 'materials' | 'parties'
