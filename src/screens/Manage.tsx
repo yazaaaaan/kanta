@@ -12,6 +12,7 @@ import { useSession } from '@/lib/session'
 import { cloudEnabled, supabase } from '@/lib/supabase'
 import { resetPull, syncNow, useSyncStatus } from '@/lib/sync'
 import { addCommonMaterials } from './Stock'
+import { InstallGuide, PasswordSection } from './SettingsParts'
 
 const live = <T extends { deleted_at: string | null }>(xs: T[]) => xs.filter((x) => !x.deleted_at)
 
@@ -520,6 +521,10 @@ export function Settings() {
           </Card>
         </Section>
       )}
+
+      <InstallGuide />
+
+      {cloudEnabled && <PasswordSection />}
 
       <Section title={t('backup')}>
         <Button variant="secondary" block onClick={backup}>
