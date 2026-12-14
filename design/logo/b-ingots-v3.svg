@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Kanta: Ingot stack</title>
+  <g transform="translate(0 -6)" fill="#000">
+    <!-- three cast blocks with exact 75deg draft, stacked like a godown pile -->
+    <path d="M96 76 H160 L172.86 124 H83.14 Z"/>
+    <path d="M44 132 H108 L120.86 180 H31.14 Z"/>
+    <path d="M148 132 H212 L224.86 180 H135.14 Z"/>
+    <!-- the weighbridge platform under the pile -->
+    <rect x="28" y="192" width="200" height="16"/>
+  </g>
+</svg>

@@ -8,8 +8,15 @@ const OWNER = '00000000-0000-0000-0000-00000000000a'
 const ADMIN = '00000000-0000-0000-0000-00000000000b'
 const STAFF = '00000000-0000-0000-0000-00000000000c'
 const OUTSIDER = '00000000-0000-0000-0000-00000000000d'
+const COOWNER = '00000000-0000-0000-0000-00000000000e'
 
 let db: PGlite
+
+/** The server function: service role, no signed-in user, row-level security bypassed. */
+async function server(sql: string) {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`)
+  return (await db.query(sql)).rows
+}
 
 async function as<T = Record<string, unknown>>(user: string | null, sql: string, params: unknown[] = []) {
   await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${user ?? ''}', false);`)
@@ -36,16 +43,17 @@ beforeAll(async () => {
   `)
   await db.exec(readFileSync('supabase/migrations/0001_init.sql', 'utf8'))
   await db.exec(readFileSync('supabase/migrations/0002_grants.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/0003_owners.sql', 'utf8'))
   await db.exec(`
-    insert into auth.users values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}');
+    insert into auth.users values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}'), ('${COOWNER}');
   `)
   // First sign-in claims ownership; a second claim does not.
   expect((await as<{ claim_ownership: string }>(OWNER, `select claim_ownership('Yazan')`))[0]!.claim_ownership).toBe('owner')
   expect((await as<{ claim_ownership: string }>(OUTSIDER, `select claim_ownership('Intruder')`))[0]!.claim_ownership).toBe('none')
-  await as(
-    OWNER,
+  // Team members are added by the server function (service role), not from a phone.
+  await server(
     `insert into profiles (id, display_name, username, role) values
-    ('${ADMIN}', 'Manager', 'manager', 'admin'), ('${STAFF}', 'Munshi', 'munshi', 'staff')`,
+    ('${ADMIN}', 'Manager', 'manager', 'admin'), ('${STAFF}', 'Munshi', 'munshi', 'staff'), ('${COOWNER}', 'Partner', 'partner', 'owner')`,
   )
   await as(OWNER, `insert into materials (id, name) values ('10000000-0000-0000-0000-000000000001', 'Iron')`)
   await as(STAFF, `insert into parties (id, kind, name) values ('20000000-0000-0000-0000-000000000001', 'vendor', 'Ramesh')`)
@@ -117,5 +125,31 @@ describe('roles', () => {
 
   it('never hard-deletes: even the owner cannot DELETE rows', async () => {
     await expect(as(OWNER, `delete from loads`)).rejects.toThrow(/permission denied/)
+  })
+
+  describe('several owners', () => {
+    it('a co-owner has full access, like the founder', async () => {
+      expect(await as(COOWNER, 'select * from payments')).toHaveLength(1)
+    })
+
+    it('nobody edits team records straight from a phone, not even an owner', async () => {
+      const changed = await as(OWNER, `update profiles set role = 'staff' where id = '${COOWNER}' returning id`)
+      expect(changed).toHaveLength(0)
+      await expect(as(OWNER, `insert into profiles (id, display_name, role) values ('${OUTSIDER}', 'X', 'owner')`)).rejects.toThrow(/row-level security/)
+    })
+
+    it('the server can promote and demote a co-owner', async () => {
+      await server(`update profiles set role = 'admin' where id = '${COOWNER}'`)
+      await server(`update profiles set role = 'owner' where id = '${COOWNER}'`)
+      const [p] = await server(`select role from profiles where id = '${COOWNER}'`)
+      expect(p).toEqual({ role: 'owner' })
+    })
+
+    it('the founding owner can never be demoted, switched off or removed', async () => {
+      await expect(server(`update profiles set role = 'admin' where id = '${OWNER}'`)).rejects.toThrow(/founding owner/)
+      await expect(server(`update profiles set active = false where id = '${OWNER}'`)).rejects.toThrow(/founding owner/)
+      await expect(server(`delete from profiles where id = '${OWNER}'`)).rejects.toThrow(/founding owner/)
+      await server(`update profiles set display_name = 'Yazan Khan' where id = '${OWNER}'`)
+    })
   })
 })

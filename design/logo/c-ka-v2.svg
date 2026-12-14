@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Kanta: geometric Devanagari ka</title>
+  <g transform="translate(0 -6)" fill="#000">
+    <!-- shirorekha (headline) -->
+    <rect x="40" y="52" width="176" height="28"/>
+    <!-- stem -->
+    <rect x="128" y="80" width="28" height="132"/>
+    <!-- left loop -->
+    <path fill-rule="evenodd" d="M64 138a36 36 0 1 0 72 0a36 36 0 1 0 -72 0Z M86 138a14 14 0 1 0 28 0a14 14 0 1 0 -28 0Z"/>
+    <!-- right hook -->
+    <path d="M156 92 A48 48 0 0 1 189.9 173.9 L170.1 154.1 A20 20 0 0 0 156 120 Z"/>
+  </g>
+</svg>

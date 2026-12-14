@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Kanta: Needle K</title>
+  <g transform="translate(1 0)" fill="#000">
+    <!-- stem -->
+    <rect x="52" y="40" width="36" height="176"/>
+    <!-- pointer: 40 wide where it leaves the stem, 8 wide and flat at the tip -->
+    <path d="M73.9 113.9 L173.6 36.8 L179.2 42.4 L102.1 142.1 Z"/>
+    <!-- leg: stem weight, cut flat on the baseline -->
+    <path d="M100.7 115.3 L201.4 216 L150.6 216 L75.3 140.7 Z"/>
+  </g>
+</svg>

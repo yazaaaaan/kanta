@@ -124,7 +124,7 @@ export function Empty({ title, hint, action }: { title: string; hint?: string; a
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const btn: Record<BtnVariant, string> = {
-  primary: 'bg-rust text-white active:bg-rust-deep disabled:bg-rust/50',
+  primary: 'bg-rust text-white active:bg-rust-press disabled:bg-rust/50',
   secondary: 'border border-line bg-card text-ink active:bg-well disabled:text-steel',
   ghost: 'text-ink active:bg-well',
   danger: 'border border-loss/30 bg-card text-loss active:bg-loss-soft',

@@ -10,26 +10,57 @@
 @import '@fontsource/ibm-plex-sans-devanagari/500.css';
 @import '@fontsource/ibm-plex-sans-devanagari/600.css';
 
-/* Kanta: a clean ledger with a weighbridge readout.
-   paper / ink / steel neutrals, rust for the brand, green for goods coming in
-   and profit, red for loss and money owed. */
+/* Kanta colour system: a clean ledger with a weighbridge readout.
+
+   Two layers. The palette (--ref-*) holds the only raw colour values, in OKLCH
+   so lightness steps are perceptually even. Screens use the roles below it
+   (paper, card, ink, steel, rust, in, loss...), never raw values. Every text /
+   background pair used in the app passes WCAG AA (4.5:1); checked 2026-12-14.
+
+   Warm neutrals share one hue (about 85deg) so greys never drift green or blue.
+   Rust is the brand: the colour of scrap iron. Green means goods coming in and
+   profit; red means loss and money owed. */
+:root {
+  --ref-neutral-985: oklch(98.5% 0.003 84.6);
+  --ref-neutral-962: oklch(96.2% 0.006 84.6);
+  --ref-neutral-932: oklch(93.2% 0.009 84.6);
+  --ref-neutral-902: oklch(90.2% 0.012 84.6);
+  --ref-neutral-501: oklch(50.1% 0.012 81.8);
+  --ref-neutral-217: oklch(21.7% 0.006 106.9);
+
+  --ref-rust-937: oklch(93.7% 0.024 51.2);
+  --ref-rust-553: oklch(55.3% 0.174 38.4);
+  --ref-rust-470: oklch(47% 0.143 37.3);
+
+  --ref-green-945: oklch(94.5% 0.02 154.9);
+  --ref-green-495: oklch(49.5% 0.128 150.3);
+
+  --ref-red-929: oklch(92.9% 0.023 24.1);
+  --ref-red-505: oklch(50.5% 0.19 27.5);
+}
+
 @theme {
   --font-display: 'Archivo', 'IBM Plex Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
 
-  --color-paper: #f4f2ee;
-  --color-card: #fbfaf8;
-  --color-ink: #1a1a17;
-  --color-steel: #6e6a63;
-  --color-line: #e2ded6;
-  --color-well: #ebe8e2;
-  --color-rust: #c2410c;
-  --color-rust-deep: #9a3412;
-  --color-rust-soft: #f8e6dc;
-  --color-in: #15803d;
-  --color-in-soft: #e3f1e7;
-  --color-loss: #b91c1c;
-  --color-loss-soft: #f7e2e0;
+  /* Surfaces */
+  --color-paper: var(--ref-neutral-962); /* page */
+  --color-card: var(--ref-neutral-985); /* raised rows and cards */
+  --color-well: var(--ref-neutral-932); /* sunken: totals, pressed rows */
+  --color-line: var(--ref-neutral-902); /* dividers and borders */
+  /* Text */
+  --color-ink: var(--ref-neutral-217); /* primary text, the readout panel */
+  --color-steel: var(--ref-neutral-501); /* secondary text, 4.8:1 or better on every surface */
+  /* Brand and actions */
+  --color-rust: var(--ref-rust-553);
+  --color-rust-deep: var(--ref-rust-470);
+  --color-rust-soft: var(--ref-rust-937);
+  --color-rust-press: oklch(from var(--ref-rust-553) calc(l - 0.06) c h);
+  /* Meaning */
+  --color-in: var(--ref-green-495);
+  --color-in-soft: var(--ref-green-945);
+  --color-loss: var(--ref-red-505);
+  --color-loss-soft: var(--ref-red-929);
 }
 
 @layer base {

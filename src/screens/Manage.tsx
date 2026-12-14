@@ -271,6 +271,15 @@ export function MaterialForm() {
 }
 
 /* ── Team (owner only) ──────────────────────────────────────────────────── */
+const ROLES: Role[] = ['owner', 'admin', 'staff']
+
+/** The founding owner: the first owner, who set up the godown. Never editable by others. */
+function founderId(profiles: Profile[]) {
+  return live(profiles)
+    .filter((p) => p.role === 'owner')
+    .sort((a, c) => a.created_at.localeCompare(c.created_at) || a.id.localeCompare(c.id))[0]?.id
+}
+
 async function callMembers(body: Record<string, unknown>) {
   const { data } = await supabase!.auth.getSession()
   const res = await fetch('/.netlify/functions/members', {
@@ -294,7 +303,10 @@ export function Team() {
         <Card className="mt-2 p-5 text-sm text-steel">{t('teamNeedsCloud')}</Card>
       </Page>
     )
-  const people = live(b.data.profiles).sort((a, c) => ['owner', 'admin', 'staff'].indexOf(a.role) - ['owner', 'admin', 'staff'].indexOf(c.role))
+  const founder = founderId(b.data.profiles)
+  const people = live(b.data.profiles).sort(
+    (a, c) => ROLES.indexOf(a.role) - ROLES.indexOf(c.role) || (a.id === founder ? -1 : c.id === founder ? 1 : a.display_name.localeCompare(c.display_name)),
+  )
   return (
     <Page title={t('team')} back="/more" action={<ButtonLink to="/team/new">{t('addMember')}</ButtonLink>}>
       <div className="mt-2">
@@ -302,12 +314,12 @@ export function Team() {
           {people.map((p) => (
             <Row
               key={p.id}
-              to={p.id === me?.id || p.role === 'owner' ? undefined : `/team/${p.id}`}
+              to={p.id === me?.id || p.id === founder ? undefined : `/team/${p.id}`}
               left={
                 <span className="flex size-10 items-center justify-center rounded-full bg-well font-semibold">{p.display_name.slice(0, 1).toUpperCase()}</span>
               }
               title={p.display_name}
-              sub={p.username ?? undefined}
+              sub={[p.id === founder ? t('founder') : null, p.id === me?.id ? t('you') : null, p.username].filter(Boolean).join(' · ') || undefined}
               right={p.active ? <Chip tone={p.role === 'staff' ? 'neutral' : 'rust'}>{t(p.role)}</Chip> : <Chip tone="loss">{t('inactive')}</Chip>}
             />
           ))}
@@ -315,7 +327,7 @@ export function Team() {
       </div>
       <Section title={t('role')}>
         <Card className="divide-y divide-line text-sm">
-          {(['owner', 'admin', 'staff'] as const).map((r) => (
+          {ROLES.map((r) => (
             <div key={r} className="px-4 py-3">
               <p className="font-medium">{t(r)}</p>
               <p className="text-steel">{t(`${r}Hint` as Key)}</p>
@@ -335,7 +347,7 @@ export function MemberForm() {
   const existing = id ? b.data.profiles.find((p) => p.id === id) : undefined
   const [name, setName] = useState(existing?.display_name ?? '')
   const [username, setUsername] = useState(existing?.username ?? '')
-  const [role, setRole] = useState<Exclude<Role, 'owner'>>(existing?.role === 'admin' ? 'admin' : 'staff')
+  const [role, setRole] = useState<Role>(existing?.role ?? 'staff')
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -371,18 +383,37 @@ export function MemberForm() {
             )}
           </Field>
         )}
-        <Field label={t('role')}>
-          {() => (
-            <Segmented
-              value={role}
-              onChange={setRole}
-              options={[
-                { value: 'staff', label: t('staff'), hint: t('staffHint') },
-                { value: 'admin', label: t('admin'), hint: t('adminHint') },
-              ]}
-            />
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">{t('role')}</legend>
+          <div className="space-y-2">
+            {(['staff', 'admin', 'owner'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={role === r}
+                onClick={() => setRole(r)}
+                className={cx(
+                  'flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left',
+                  role === r ? 'border-ink bg-card ring-1 ring-ink' : 'border-line bg-card',
+                )}
+              >
+                <span
+                  className={cx(
+                    'mt-1 size-4 shrink-0 rounded-full border-2',
+                    role === r ? 'border-ink bg-ink shadow-[inset_0_0_0_3px_var(--color-card)]' : 'border-line',
+                  )}
+                />
+                <span>
+                  <span className="block font-medium">{t(r)}</span>
+                  <span className="block text-sm text-steel">{t(`${r}Hint` as Key)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          {role === 'owner' && existing?.role !== 'owner' && (
+            <p className="mt-2 rounded-xl bg-rust-soft px-4 py-3 text-sm text-rust-deep">{t('makeOwnerWarn')}</p>
           )}
-        </Field>
+        </fieldset>
         <Field label={existing ? `${t('resetPin')} (${t('optional')})` : t('pin')} hint={t('pinHint')}>
           {(fid) => <NumInput id={fid} inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} />}
         </Field>

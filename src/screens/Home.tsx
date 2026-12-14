@@ -18,7 +18,9 @@ export function Home() {
   const sales = b.data.sales.filter((s) => !s.deleted_at)
 
   const stockKg = [...b.ledger.stock.values()].reduce((a, s) => a + Math.max(0, s.stockKg), 0)
-  const stockValue = [...b.ledger.stock.values()].reduce((a, s) => a + (s.value ?? 0), 0)
+  const stockRows = [...b.ledger.stock.values()].filter((s) => s.stockKg > 0)
+  // Only show a value when every material in stock has a cost; a partial sum would understate it.
+  const stockValue = stockRows.every((s) => s.value != null) ? stockRows.reduce((a, s) => a + s.value!, 0) : null
   const inToday = loads.filter((l) => l.date === day).reduce((a, l) => a + netKg(l), 0)
   const saleIdsToday = new Set(sales.filter((s) => s.date === day).map((s) => s.id))
   const outToday = b.data.sale_lines.filter((l) => !l.deleted_at && saleIdsToday.has(l.sale_id)).reduce((a, l) => a + Number(l.weight_kg), 0)
@@ -82,7 +84,7 @@ export function Home() {
         <div className="mt-4 flex items-end justify-between gap-4 text-sm">
           {canSeeMoney ? (
             <span className="text-paper/70">
-              {t('value')} <span className="num font-semibold text-paper">{f.inr(stockValue, lang)}</span>
+              {t('value')} <span className="num font-semibold text-paper">{stockValue == null ? t('noRate') : f.inr(stockValue, lang)}</span>
             </span>
           ) : (
             <span className="text-paper/70">
@@ -107,7 +109,7 @@ export function Home() {
           <Card className="grid grid-cols-3 divide-x divide-line">
             <Money label={t('purchases')} value={f.inr(purchasesMonth, lang)} />
             <Money label={t('salesWord')} value={f.inr(salesMonth, lang)} />
-            <Money label={t('profit')} value={f.inr(profitMonth, lang)} tone={profitMonth < 0 ? 'loss' : 'in'} />
+            <Money label={t('profit')} value={f.inr(profitMonth, lang)} tone={profitMonth < 0 ? 'loss' : profitMonth > 0 ? 'in' : undefined} />
           </Card>
         </Section>
       )}

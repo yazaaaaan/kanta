@@ -24,6 +24,8 @@ export function Shell() {
   const [open, setOpen] = useState(false)
   useEffect(() => setOpen(false), [loc.pathname])
   const form = isForm(loc.pathname)
+  // The + button lives on the five main tabs only, so it never covers a detail screen's figures.
+  const isTab = TABS.some((tab) => tab.to === loc.pathname)
 
   return (
     <div className="min-h-dvh">
@@ -31,14 +33,16 @@ export function Shell() {
 
       {!form && (
         <>
-          <button
-            type="button"
-            aria-label={t('add')}
-            onClick={() => setOpen(true)}
-            className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center rounded-2xl bg-rust text-white shadow-[0_10px_24px_-8px_rgb(194_65_12/0.6)] transition-transform active:scale-95"
-          >
-            <Plus className="size-7" strokeWidth={2.25} />
-          </button>
+          {isTab && (
+            <button
+              type="button"
+              aria-label={t('add')}
+              onClick={() => setOpen(true)}
+              className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-[max(1rem,calc(50vw-17rem))] z-30 flex size-14 items-center justify-center rounded-2xl bg-rust text-white shadow-[0_10px_24px_-8px_color-mix(in_oklab,var(--color-rust)_60%,transparent)] transition-transform active:scale-95 motion-reduce:transition-none"
+            >
+              <Plus className="size-7" strokeWidth={2.25} />
+            </button>
+          )}
 
           <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 backdrop-blur safe-bottom">
             <div className="mx-auto grid max-w-xl grid-cols-5">
