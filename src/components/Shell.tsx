@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, Boxes, Home, IndianRupee, Menu, Plus, Tag, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, Home, IndianRupee, Menu, PackagePlus, Plus, Tag, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useT, type Key } from '@/lib/i18n'
@@ -23,7 +23,7 @@ const isForm = (path: string) => /\/(new|edit|sort|pay|correct)(\/|$)/.test(path
 
 export function Shell() {
   const { t } = useT()
-  const { canSeeMoney } = useSession()
+  const { canSeeMoney, isManager } = useSession()
   const loc = useLocation()
   const [open, setOpen] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -139,6 +139,7 @@ export function Shell() {
             <div className="stagger grid grid-cols-2 gap-3">
               <QuickAction to="/inward/new" icon={ArrowDownToLine} label={t('newInward')} tone="in" />
               <QuickAction to="/outward/new" icon={ArrowUpFromLine} label={t('newSale')} tone="out" />
+              {isManager && <QuickAction to="/stock/add" icon={PackagePlus} label={t('addStock')} tone="in" />}
               {canSeeMoney && <QuickAction to="/parties/pay" icon={IndianRupee} label={t('newPayment')} />}
               {canSeeMoney && <QuickAction to="/rates" icon={Tag} label={t('setRate')} />}
             </div>

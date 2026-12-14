@@ -134,6 +134,8 @@ export interface StockAdjustment extends Base {
   date: string
   delta_kg: number
   reason: string | null
+  /** Added stock only: what it was bought at (₹/kg). */
+  rate_per_kg?: number | null
 }
 
 /** Table name → row type. The local database and sync use the same names. */

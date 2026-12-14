@@ -14,7 +14,7 @@ import { InwardDetail, InwardForm, InwardList, SortLoad } from './screens/Inward
 import { MaterialForm, Materials, MemberForm, More, RateForm, Rates, Settings, Team } from './screens/Manage'
 import { OutwardDetail, OutwardForm, OutwardList } from './screens/Outward'
 import { Parties, PartyDetail, PartyForm, PaymentForm } from './screens/Parties'
-import { MaterialHistory, Stock, StockCorrection } from './screens/Stock'
+import { AddStock, MaterialHistory, Stock, StockCorrection } from './screens/Stock'
 
 export function App() {
   return (
@@ -66,6 +66,14 @@ function AppRoutes() {
           <Route path="outward/:id" element={<OutwardDetail />} />
           <Route path="outward/:id/edit" element={<OutwardForm />} />
           <Route path="stock" element={<Stock />} />
+          <Route
+            path="stock/add"
+            element={
+              <Only when={isManager}>
+                <AddStock />
+              </Only>
+            }
+          />
           <Route path="stock/:id" element={<MaterialHistory />} />
           <Route
             path="stock/:id/correct"

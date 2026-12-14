@@ -226,3 +226,26 @@ describe('where a material came from', () => {
     expect(s[1]!.avgRate).toBeNull()
   })
 })
+
+describe('adding stock that is already in the godown', () => {
+  it('adds the kg, and its rate counts towards the average cost', () => {
+    const d = empty()
+    d.loads.push(load('L', 'sorted', 1100, 100))
+    d.load_lines.push(line('a', 'L', 'iron', 1000))
+    d.load_line_prices.push({ ...base, id: 'a', load_line_id: 'a', rate_per_kg: 30 })
+    d.stock_adjustments.push({ ...base, id: 'o', material_id: 'iron', date: '2026-11-01', delta_kg: 1000, reason: 'Opening stock', rate_per_kg: 20 })
+    const s = ledger(d).stock.get('iron')!
+    expect(s.stockKg).toBe(2000)
+    expect(s.avgCost).toBe(25)
+    expect(s.value).toBe(50000)
+  })
+
+  it('without a rate it keeps the current average cost', () => {
+    const d = empty()
+    d.loads.push(load('L', 'sorted', 1100, 100))
+    d.load_lines.push(line('a', 'L', 'iron', 1000))
+    d.load_line_prices.push({ ...base, id: 'a', load_line_id: 'a', rate_per_kg: 30 })
+    d.stock_adjustments.push({ ...base, id: 'o', material_id: 'iron', date: '2026-12-02', delta_kg: 500, reason: null })
+    expect(ledger(d).stock.get('iron')!.avgCost).toBe(30)
+  })
+})

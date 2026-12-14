@@ -90,6 +90,7 @@ beforeAll(async () => {
 
   // New businesses need approval from here on.
   await db.exec(readFileSync('supabase/migrations/0008_business_approval.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/0009_add_stock.sql', 'utf8'))
 })
 
 describe('business approval', () => {

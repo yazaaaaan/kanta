@@ -183,11 +183,19 @@ export function ledger(d: Data): Ledger {
   type Ev =
     | { kind: 'in'; date: string; order: number; materialId: string; kg: number; cost: number | null }
     | { kind: 'out'; date: string; order: number; materialId: string; kg: number; line: SaleLine; saleId: string }
-    | { kind: 'adj'; date: string; order: number; materialId: string; kg: number }
+    | { kind: 'adj'; date: string; order: number; materialId: string; kg: number; rate: number | null }
 
   const events: Ev[] = []
   for (const c of costs) events.push({ kind: 'in', date: c.date, order: 0, materialId: c.materialId, kg: c.kg, cost: c.cost })
-  for (const a of live(d.stock_adjustments)) events.push({ kind: 'adj', date: a.date, order: 1, materialId: a.material_id, kg: Number(a.delta_kg) })
+  for (const a of live(d.stock_adjustments))
+    events.push({
+      kind: 'adj',
+      date: a.date,
+      order: 1,
+      materialId: a.material_id,
+      kg: Number(a.delta_kg),
+      rate: a.rate_per_kg == null ? null : Number(a.rate_per_kg),
+    })
   for (const l of live(d.sale_lines)) {
     const s = salesById.get(l.sale_id)
     if (!s) continue
@@ -218,8 +226,12 @@ export function ledger(d: Data): Ledger {
     } else if (e.kind === 'adj') {
       a.adjustKg += e.kg
       a.qty += e.kg
-      // Corrections move quantity at the current average cost.
-      if (avg != null) {
+      if (e.kg > 0 && e.rate != null) {
+        // Stock added with the price it was bought at: costed like an arrival.
+        a.costedQty += e.kg
+        a.costedValue += e.kg * e.rate
+      } else if (avg != null) {
+        // Corrections move quantity at the current average cost.
         a.costedQty = Math.max(0, a.costedQty + e.kg)
         a.costedValue = avg * a.costedQty
       }

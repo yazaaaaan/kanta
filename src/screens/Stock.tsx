@@ -1,6 +1,7 @@
-import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, SlidersHorizontal } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, PackagePlus, Plus, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { MaterialSelect } from '@/components/Pickers'
 import { Button, ButtonLink, Card, Dot, Empty, Field, Input, List, NumInput, Page, Row, Section, StickyActions } from '@/components/ui'
 import { netKg, sourcesFor } from '@/lib/calc'
 import { materialName, useBooks } from '@/lib/data'
@@ -49,7 +50,16 @@ export function Stock() {
   const max = Math.max(1, ...rows.map((r) => r.s.stockKg))
 
   return (
-    <Page title={t('stockTitle')}>
+    <Page
+      title={t('stockTitle')}
+      action={
+        isManager ? (
+          <ButtonLink to="/stock/add" variant="ghost">
+            <PackagePlus className="size-4" /> {t('addStock')}
+          </ButtonLink>
+        ) : undefined
+      }
+    >
       {/* Weighbridge readout */}
       <div className="mt-2 rounded-3xl bg-panel p-5 text-on-panel">
         <div className="flex items-start justify-between">
@@ -173,9 +183,14 @@ export function MaterialHistory() {
       back="/stock"
       action={
         isManager ? (
-          <ButtonLink to={`/stock/${m.id}/correct`} variant="ghost">
-            <SlidersHorizontal className="size-4" /> {t('correction')}
-          </ButtonLink>
+          <div className="flex">
+            <ButtonLink to={`/stock/add?material=${m.id}`} variant="ghost">
+              <PackagePlus className="size-4" /> {t('addShort')}
+            </ButtonLink>
+            <ButtonLink to={`/stock/${m.id}/correct`} variant="ghost">
+              <SlidersHorizontal className="size-4" /> {t('correction')}
+            </ButtonLink>
+          </div>
         ) : undefined
       }
     >
@@ -317,5 +332,113 @@ function Small({ label, value }: { label: string; value: string }) {
       <p className="text-xs text-steel">{label}</p>
       <p className="font-medium num">{value}</p>
     </div>
+  )
+}
+
+/* ── Add stock already in the godown (opening stock, a stock count) ─────── */
+interface AddLine {
+  key: string
+  materialId: string
+  kg: string
+  rate: string
+}
+const blankLine = (): AddLine => ({ key: crypto.randomUUID(), materialId: '', kg: '', rate: '' })
+
+export function AddStock() {
+  const { t, lang } = useT()
+  const b = useBooks()
+  const nav = useNavigate()
+  const [params] = useSearchParams()
+  const [date, setDate] = useState(f.today())
+  const [note, setNote] = useState(t('openingStock'))
+  const [lines, setLines] = useState<AddLine[]>(() => [{ ...blankLine(), materialId: params.get('material') ?? '' }])
+  const [busy, setBusy] = useState(false)
+  const set = (key: string, patch: Partial<AddLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
+
+  const ready = lines.filter((l) => l.materialId && (f.parseNum(l.kg) ?? 0) > 0)
+  const badRate = lines.some((l) => l.rate.trim() && (f.parseNum(l.rate) == null || f.parseNum(l.rate)! < 0))
+  const totalKg = ready.reduce((a, l) => a + f.parseNum(l.kg)!, 0)
+  const totalValue = ready.every((l) => f.parseNum(l.rate) != null) ? ready.reduce((a, l) => a + f.parseNum(l.kg)! * f.parseNum(l.rate)!, 0) : null
+
+  return (
+    <Page title={t('addStock')} back="/stock">
+      <p className="px-1 pt-2 text-sm text-steel">{t('addStockHint')}</p>
+      <div className="mt-5 space-y-5">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t('date')}>{(fid) => <Input id={fid} type="date" value={date} max={f.today()} onChange={(e) => setDate(e.target.value)} />}</Field>
+          <Field label={t('note')}>{(fid) => <Input id={fid} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+        </div>
+
+        {lines.map((l, i) => {
+          const current = l.materialId ? (b.ledger.stock.get(l.materialId)?.stockKg ?? 0) : null
+          const kg = f.parseNum(l.kg)
+          return (
+            <Card key={l.key} className="enter space-y-4 p-4">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-steel">
+                  {t('material')} {i + 1}
+                </p>
+                {lines.length > 1 && (
+                  <button
+                    type="button"
+                    className="-mr-2 rounded-full px-3 py-1 text-sm text-steel active:bg-well"
+                    onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                  >
+                    {t('remove')}
+                  </button>
+                )}
+              </div>
+              <Field label={t('material')}>
+                {(fid) => <MaterialSelect id={fid} books={b} value={l.materialId} onChange={(id) => set(l.key, { materialId: id })} />}
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label={t('weight')} hint={current != null && kg ? `${f.weight(current, lang)} → ${f.weight(current + kg, lang)}` : undefined}>
+                  {(fid) => <NumInput id={fid} unit={t('kgUnit')} value={l.kg} onChange={(e) => set(l.key, { kg: e.target.value })} />}
+                </Field>
+                <Field label={`${t('boughtAt')} (${t('optional')})`}>
+                  {(fid) => <NumInput id={fid} unit="₹/kg" value={l.rate} onChange={(e) => set(l.key, { rate: e.target.value })} />}
+                </Field>
+              </div>
+            </Card>
+          )
+        })}
+
+        <Button variant="secondary" block onClick={() => setLines((ls) => [...ls, blankLine()])}>
+          <Plus className="size-4" /> {t('addAnotherMaterial')}
+        </Button>
+        <p className="px-1 text-sm text-steel">{t('boughtAtHint')}</p>
+      </div>
+
+      <StickyActions>
+        <div className="mb-2 flex justify-between px-1 text-sm">
+          <span className="text-steel">{t('total')}</span>
+          <span className="font-semibold num">
+            {f.weight(totalKg, lang)}
+            {totalValue != null && totalKg > 0 ? ` · ${f.inr(totalValue, lang)}` : ''}
+          </span>
+        </div>
+        <Button
+          block
+          disabled={busy || !ready.length || badRate}
+          onClick={async () => {
+            setBusy(true)
+            await saveMany({
+              stock_adjustments: ready.map((l) =>
+                newRow<StockAdjustment>({
+                  material_id: l.materialId,
+                  date,
+                  delta_kg: f.parseNum(l.kg)!,
+                  reason: note.trim() || null,
+                  rate_per_kg: f.parseNum(l.rate),
+                }),
+              ),
+            })
+            nav(ready.length === 1 ? `/stock/${ready[0]!.materialId}` : '/stock', { replace: true })
+          }}
+        >
+          {t('addToStock')}
+        </Button>
+      </StickyActions>
+    </Page>
   )
 }
