@@ -25,6 +25,8 @@ beforeAll(async () => {
   db = new PGlite()
   await db.exec(`
     create role authenticated;
+    create role anon;
+    create role service_role;
     create schema auth;
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as
@@ -33,9 +35,8 @@ beforeAll(async () => {
     grant execute on function auth.uid() to authenticated;
   `)
   await db.exec(readFileSync('supabase/migrations/0001_init.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/0002_grants.sql', 'utf8'))
   await db.exec(`
-    grant usage on schema public to authenticated;
-    grant select, insert, update, delete on all tables in schema public to authenticated;
     insert into auth.users values ('${OWNER}'), ('${ADMIN}'), ('${STAFF}'), ('${OUTSIDER}');
   `)
   // First sign-in claims ownership; a second claim does not.
@@ -112,5 +113,9 @@ describe('roles', () => {
         `insert into loads (date, party_id, gross_kg, tare_kg, kind) values ('2026-12-01', '20000000-0000-0000-0000-000000000001', 100, 500, 'sorted')`,
       ),
     ).rejects.toThrow(/check constraint/)
+  })
+
+  it('never hard-deletes: even the owner cannot DELETE rows', async () => {
+    await expect(as(OWNER, `delete from loads`)).rejects.toThrow(/permission denied/)
   })
 })
