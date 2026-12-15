@@ -21,8 +21,8 @@ export function Page({
 }) {
   const nav = useNavigate()
   return (
-    <div className={cx('mx-auto w-full px-4 pb-32', wide ? 'max-w-3xl' : 'max-w-xl')}>
-      <header className="sticky top-0 z-20 -mx-4 flex min-h-14 items-center gap-2 bg-paper/95 px-4 backdrop-blur safe-top">
+    <div className={cx('mx-auto w-full px-4 pb-32 lg:px-10', wide ? 'max-w-3xl lg:max-w-5xl' : 'max-w-xl lg:max-w-3xl')}>
+      <header className="sticky top-0 z-20 -mx-4 flex min-h-14 items-center gap-2 bg-paper/95 px-4 backdrop-blur safe-top lg:-mx-10 lg:min-h-18 lg:px-10">
         {back && (
           <button
             type="button"
@@ -33,7 +33,7 @@ export function Page({
             <ChevronLeft className="size-6" />
           </button>
         )}
-        <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-xl font-bold lg:text-2xl">{title}</h1>
         {action}
       </header>
       <div className="enter">{children}</div>
@@ -165,8 +165,8 @@ export function ButtonLink({ to, variant = 'primary', block, children }: { to: s
 /** The save bar pinned to the bottom of a form. Rendered on <body> so the screen's entrance motion never moves it. */
 export function StickyActions({ children }: { children: ReactNode }) {
   return createPortal(
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 backdrop-blur safe-bottom">
-      <div className="mx-auto flex max-w-xl gap-3 px-4 py-3">{children}</div>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 backdrop-blur safe-bottom lg:left-64">
+      <div className="mx-auto flex max-w-xl gap-3 px-4 py-3 lg:max-w-3xl lg:px-10">{children}</div>
     </div>,
     document.body,
   )
