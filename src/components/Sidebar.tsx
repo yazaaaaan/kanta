@@ -13,6 +13,7 @@ import {
   TrendingUp,
   Users,
   X,
+  Megaphone,
 } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { useT, type Key } from '@/lib/i18n'
@@ -24,8 +25,7 @@ import { cx } from './ui'
 
 type Item = { to: string; label: Key; icon: typeof Home; end?: boolean; show?: boolean }
 
-/** Opens the phone drawer from anywhere (Home's menu button). */
-export const openMenu = () => dispatchEvent(new Event('kanta:menu'))
+export { openMenu } from './ui'
 
 /** The app's full menu. Always open on a laptop; on a phone it slides in from the left. */
 export function Sidebar({ onAdd, onClose, drawer }: { onAdd: () => void; onClose?: () => void; drawer?: boolean }) {
@@ -46,6 +46,7 @@ export function Sidebar({ onAdd, onClose, drawer }: { onAdd: () => void; onClose
     { to: '/materials', label: 'materials', icon: Package, show: isManager },
     { to: '/team', label: 'team', icon: Users, show: canManageTeam },
     { to: '/platform', label: 'newBusinesses', icon: Building2, show: isPlatform },
+    { to: '/whats-new', label: 'whatsNew', icon: Megaphone },
     { to: '/settings', label: 'settings', icon: Cog },
   ]
   const link = ({ to, label, icon: Icon, end }: Item) => (

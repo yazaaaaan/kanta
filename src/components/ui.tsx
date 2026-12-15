@@ -1,7 +1,10 @@
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, Menu } from 'lucide-react'
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router'
+
+/** Opens the left menu (phone drawer). */
+export const openMenu = () => dispatchEvent(new Event('kanta:menu'))
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -21,8 +24,18 @@ export function Page({
 }) {
   const nav = useNavigate()
   return (
-    <div className={cx('mx-auto w-full px-4 pb-32 lg:px-10', wide ? 'max-w-3xl lg:max-w-5xl' : 'max-w-xl lg:max-w-3xl')}>
+    <div className={cx('mx-auto w-full px-4 pb-28 lg:px-10 lg:pb-16', wide ? 'max-w-3xl lg:max-w-5xl' : 'max-w-xl lg:max-w-3xl')}>
       <header className="sticky top-0 z-20 -mx-4 flex min-h-14 items-center gap-2 bg-paper/95 px-4 backdrop-blur safe-top lg:-mx-10 lg:min-h-18 lg:px-10">
+        {!back && (
+          <button
+            type="button"
+            aria-label="Menu"
+            onClick={openMenu}
+            className="-ml-2 flex size-10 items-center justify-center rounded-full active:bg-well lg:hidden"
+          >
+            <Menu className="size-5" />
+          </button>
+        )}
         {back && (
           <button
             type="button"

@@ -3,7 +3,7 @@
 //   POST JSON (signed in)
 //     submitted                 applicant: tell the approver about my request (rate-limited)
 //     whoami                    is the caller the platform owner (APPROVER_EMAIL)?
-//     list | approve | reject | invite | uninvite      platform owner only
+//     list | approve | reject | invite | uninvite | announce   platform owner only (announce: app update alert to every device)
 //   GET  ?t=<token>             the page the approval email links to: details + Approve / Reject
 //   POST form t=<token>&decision=approve|reject        the buttons on that page
 //
@@ -11,7 +11,7 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createHash, randomBytes } from 'node:crypto'
-import { SITE_URL, SUPABASE_URL } from '../lib/config.js'
+import { SITE_URL, SUPABASE_URL, VAPID_PUBLIC_KEY } from '../lib/config.js'
 import { approverEmail, approverEmails, esc, mailHtml, mailReady, sendMail } from '../lib/mail.js'
 
 const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
@@ -148,7 +148,7 @@ export default async (req: Request) => {
       `platform check: approvers set=${approvers.length} (${approvers.map((e) => e.replace(/^(.{2}).*(@.*)$/, '$1…$2')).join(', ')}), caller=${callerEmail.replace(/^(.{2}).*(@.*)$/, '$1…$2')}, confirmed=${!!caller.user.email_confirmed_at}, gmailUser=${!!process.env.GMAIL_USER}`,
     )
 
-  let body: { action?: string; id?: string; email?: string }
+  let body: { action?: string; id?: string; email?: string; title?: string; body?: string; release?: string }
   try {
     body = await req.json()
   } catch {
@@ -228,6 +228,30 @@ export default async (req: Request) => {
       `You're invited to set up your business on Kanta. Open ${SITE_URL}, tap "New business? Create an account" and sign up with this email address.`,
     )
     return json(200, { ok: true, emailed })
+  }
+
+  if (body.action === 'announce') {
+    const vapidPrivate = process.env.VAPID_PRIVATE_KEY
+    if (!vapidPrivate) return json(500, { error: 'Alerts are not set up' })
+    const webpush = await import('web-push')
+    webpush.setVapidDetails(SITE_URL, VAPID_PUBLIC_KEY, vapidPrivate)
+    const title = `What's new in Kanta: ${String(body.title ?? '').slice(0, 80)}`
+    const text = String(body.body ?? '').slice(0, 240)
+    const msg = JSON.stringify({ title, body: text, url: '/whats-new', tag: `release-${String(body.release ?? '').slice(0, 40)}` })
+    const { data: subs } = await admin.from('push_subscriptions').select('endpoint, p256dh, auth')
+    let sent = 0
+    await Promise.all(
+      (subs ?? []).map(async (s) => {
+        try {
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, msg, { TTL: 60 * 60 * 24 * 3, urgency: 'low' })
+          sent++
+        } catch (e) {
+          const code = (e as { statusCode?: number }).statusCode
+          if (code === 404 || code === 410) await admin.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
+        }
+      }),
+    )
+    return json(200, { sent })
   }
 
   if (body.action === 'uninvite') {

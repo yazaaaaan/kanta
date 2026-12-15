@@ -2,7 +2,7 @@ import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Bell, ChevronRight, Me
 import { Link } from 'react-router'
 import { ButtonLink, Card, Dot, Empty, List, Row, Section } from '@/components/ui'
 import { SyncPill } from '@/components/Shell'
-import { openMenu } from '@/components/Sidebar'
+import { openMenu } from '@/components/ui'
 import { Logo } from '@/components/Logo'
 import { useRollingNumber } from '@/lib/motion'
 import { useUnseen } from '@/lib/activity'
@@ -65,7 +65,7 @@ export function Home() {
   const greet = t(hour < 12 ? 'goodMorning' : hour < 17 ? 'goodAfternoon' : 'goodEvening')
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-36 lg:max-w-6xl lg:px-10 lg:pb-16">
+    <div className="mx-auto w-full max-w-xl px-4 pb-28 lg:max-w-6xl lg:px-10 lg:pb-16">
       <header className="flex items-center justify-between pt-5 safe-top">
         <div className="flex items-center gap-1">
           <button

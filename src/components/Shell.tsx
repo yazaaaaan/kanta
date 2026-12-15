@@ -1,6 +1,6 @@
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, Home, IndianRupee, Menu, PackagePlus, Plus, Tag, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, Outlet, useLocation } from 'react-router'
 import { useT, type Key } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
 import { useSyncStatus } from '@/lib/sync'
@@ -9,6 +9,7 @@ import { touchPush } from '@/lib/push'
 import { cloudEnabled } from '@/lib/supabase'
 import { ActivityToast } from './ActivityToast'
 import { Sidebar } from './Sidebar'
+import { WhatsNewPopup } from './WhatsNew'
 import { cx } from './ui'
 
 const TABS: { to: string; label: Key; icon: typeof Home; end?: boolean }[] = [
@@ -66,14 +67,6 @@ export function Shell() {
     return () => removeEventListener('keydown', onKey)
   }, [open])
 
-  // Which tab the sliding pill sits under (-1 on screens that are not a tab).
-  const tabIndex = TABS.findIndex((tab) => (tab.end ? loc.pathname === tab.to : loc.pathname === tab.to || loc.pathname.startsWith(tab.to + '/')))
-  // The pill is placed without a slide on first show, then slides between tabs.
-  const pillReady = useRef(false)
-  useEffect(() => {
-    const id = requestAnimationFrame(() => (pillReady.current = true))
-    return () => cancelAnimationFrame(id)
-  }, [])
   const form = isForm(loc.pathname)
   // Refresh this device's alert subscription once per app start (browsers can rotate it).
   useEffect(() => {
@@ -89,6 +82,7 @@ export function Shell() {
       </aside>
       <Outlet />
       <ActivityToast />
+      <WhatsNewPopup />
 
       {menu && (
         <div
@@ -114,51 +108,11 @@ export function Shell() {
               type="button"
               aria-label={t('add')}
               onClick={openAdd}
-              className="lg:hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-[max(1rem,calc(50vw-17rem))] z-30 flex size-14 items-center justify-center rounded-2xl bg-brand text-on-accent shadow-[0_10px_24px_-8px_color-mix(in_oklab,var(--color-brand)_60%,transparent)] transition-transform active:scale-95 motion-reduce:transition-none"
+              className="lg:hidden fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-[max(1rem,calc(50vw-17rem))] z-30 flex size-14 items-center justify-center rounded-2xl bg-brand text-on-accent shadow-[0_10px_24px_-8px_color-mix(in_oklab,var(--color-brand)_60%,transparent)] transition-transform active:scale-95 motion-reduce:transition-none"
             >
               <Plus className="size-7" strokeWidth={2.25} />
             </button>
           )}
-
-          <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 backdrop-blur safe-bottom lg:hidden">
-            <div className="relative mx-auto grid max-w-xl grid-cols-5">
-              <span
-                aria-hidden
-                className={cx('pointer-events-none absolute left-0 top-2 flex w-1/5 justify-center', pillReady.current && 'tab-pill')}
-                style={{ transform: `translateX(${Math.max(0, tabIndex) * 100}%)`, opacity: tabIndex < 0 ? 0 : 1 }}
-              >
-                <span className="h-7 w-12 rounded-full bg-brand-soft" />
-              </span>
-              {TABS.map(({ to, label, icon: Icon, end }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={end}
-                  onClick={(e) => {
-                    if (to !== '/more') return
-                    e.preventDefault()
-                    setMenuClosing(false)
-                    setMenu(true)
-                  }}
-                  className={({ isActive }) =>
-                    cx(
-                      'relative flex min-h-16 flex-col items-center gap-1 pb-1.5 pt-2 text-[11px] font-medium leading-4 transition-colors duration-200',
-                      isActive ? 'text-brand-deep' : 'text-steel',
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <span className="flex h-7 w-12 items-center justify-center">
-                        <Icon className="size-5" strokeWidth={isActive ? 2.25 : 1.75} />
-                      </span>
-                      {t(label)}
-                    </>
-                  )}
-                </NavLink>
-              ))}
-            </div>
-          </nav>
         </>
       )}
 
