@@ -4,6 +4,7 @@ import { ButtonLink, Card, Dot, Empty, List, Row, Section } from '@/components/u
 import { SyncPill } from '@/components/Shell'
 import { openMenu } from '@/components/ui'
 import { Logo } from '@/components/Logo'
+import { NewsTeaser } from './News'
 import { useRollingNumber } from '@/lib/motion'
 import { useUnseen } from '@/lib/activity'
 import { loadVendorValue, netKg } from '@/lib/calc'
@@ -190,6 +191,7 @@ export function Home() {
               <Empty title={t('nothingYet')} hint={t('firstLoadHint')} action={<ButtonLink to="/inward/new">{t('newInward')}</ButtonLink>} />
             )}
           </Section>
+          <NewsTeaser />
         </div>
       </div>
     </div>

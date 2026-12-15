@@ -12,6 +12,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: '2026-12-15-2',
+    title: 'Market news, tenders and auctions',
+    title_hi: 'बाज़ार की ख़बरें, टेंडर और नीलामी',
+    items: [
+      'New Market news in the menu: scrap prices and trends, tenders and auctions, and rules and policy.',
+      'The newest market headlines also show on Home.',
+      'Tenders has quick links to MSTC, Railways (IREPS), GeM and the CPP Portal.',
+    ],
+    items_hi: [
+      'मेन्यू में नया "बाज़ार की ख़बरें": स्क्रैप के भाव, टेंडर और नीलामी, और नियम।',
+      'बाज़ार की ताज़ा ख़बरें होम पर भी दिखती हैं।',
+      'टेंडर में MSTC, रेलवे (IREPS), GeM और CPP पोर्टल के सीधे लिंक हैं।',
+    ],
+  },
+  {
     id: '2026-12-15',
     title: 'New menu, laptop view and Add stock',
     title_hi: 'नया मेन्यू, लैपटॉप व्यू और स्टॉक जोड़ें',

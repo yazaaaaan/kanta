@@ -14,6 +14,7 @@ import {
   Users,
   X,
   Megaphone,
+  Newspaper,
 } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { useT, type Key } from '@/lib/i18n'
@@ -40,6 +41,7 @@ export function Sidebar({ onAdd, onClose, drawer }: { onAdd: () => void; onClose
   ]
   const business: Item[] = [
     { to: '/growth', label: 'growth', icon: TrendingUp },
+    { to: '/news', label: 'marketNews', icon: Newspaper },
     { to: '/activity', label: 'activity', icon: Bell },
     { to: '/parties', label: 'parties', icon: Contact },
     { to: '/rates', label: 'rates', icon: Tag, show: canSeeMoney },

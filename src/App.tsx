@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { Shell } from './components/Shell'
 import { WhatsNewScreen } from './components/WhatsNew'
+import { News } from './screens/News'
 import { BooksProvider } from './lib/data'
 import { I18nProvider } from './lib/i18n'
 import { SessionProvider, useSession } from './lib/session'
@@ -87,6 +88,7 @@ function AppRoutes() {
           <Route path="more" element={<More />} />
           <Route path="activity" element={<Activity />} />
           <Route path="whats-new" element={<WhatsNewScreen />} />
+          <Route path="news" element={<News />} />
           <Route path="parties" element={<Parties />} />
           <Route path="parties/new" element={<PartyForm />} />
           <Route
